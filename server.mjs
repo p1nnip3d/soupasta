@@ -44,6 +44,7 @@ const appSessions = new Map();
 const accountStoreSessions = new Map();
 const accountStoreQueue = new Map();
 const rateLimitBuckets = new Map();
+let openRouterDailyReset = null;
 const storeRoutes = new Set([
   '/api/session/check', '/api/login/request', '/api/login/confirm',
   '/api/products/search', '/api/cart/get', '/api/cart/add', '/api/cart/remove',
@@ -598,6 +599,42 @@ async function generateGeminiRecipe(prepared, apiKey) {
   return parseRecipe(text, prepared, 'Gemini', 'gemini');
 }
 
+function openRouterDailyLimitError(resetAt) {
+  const retryAt = resetAt ? new Date(resetAt).toISOString() : null;
+  const resetMessage = retryAt
+    ? ` Лимит обновится ${new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'Asia/Yerevan', dateStyle: 'long', timeStyle: 'short',
+    }).format(resetAt)} по Еревану.`
+    : ' Попробуй снова после обновления суточной квоты.';
+  return new HttpError(429, `SouPasta исчерпала общий суточный лимит бесплатных запросов OpenRouter.${resetMessage}`, {
+    code: 'openrouter_daily_limit', retryAt,
+  });
+}
+
+function openRouterRateLimitError(response, apiError) {
+  const source = apiError?.metadata?.limit_source;
+  const message = typeof apiError?.message === 'string' ? apiError.message : '';
+  if (source === 'openrouter_free_tier_daily' || /free-models-per-day/i.test(message)) {
+    const header = Number(response.headers.get('x-ratelimit-reset'));
+    const timestamp = header < 1e12 ? header * 1000 : header;
+    openRouterDailyReset = timestamp > Date.now() && timestamp < Date.now() + 48 * 60 * 60 * 1000 ? timestamp : null;
+    return openRouterDailyLimitError(openRouterDailyReset);
+  }
+  if (source === 'upstream_provider_shared_pool' || /rate[- ]limited upstream/i.test(message)) {
+    return new HttpError(503, 'Выбранная бесплатная модель OpenRouter сейчас перегружена. Попробуй через минуту.', {
+      code: 'openrouter_model_busy',
+    });
+  }
+  if (source === 'openrouter_free_tier_per_minute' || /free-models-per-min/i.test(message)) {
+    return new HttpError(429, 'За минуту отправлено слишком много запросов в OpenRouter. Попробуй через минуту.', {
+      code: 'openrouter_minute_limit',
+    });
+  }
+  return new HttpError(429, 'OpenRouter временно ограничил запросы. Попробуй через минуту.', {
+    code: 'openrouter_rate_limit',
+  });
+}
+
 async function generateOpenRouterRecipeAttempt(prepared, apiKey, attempt) {
   const { prompt, fromPantry } = prepared;
   if (openRouterModel !== 'openrouter/free' && !openRouterModel.endsWith(':free')) {
@@ -661,7 +698,7 @@ async function generateOpenRouterRecipeAttempt(prepared, apiKey, attempt) {
       throw new HttpError(502, 'OpenRouter отклонил ключ. Проверь OPENROUTER_API_KEY.');
     }
     if (response.status === 402) throw new HttpError(502, 'OpenRouter вернул ошибку оплаты. Проверь, что выбранная модель бесплатная (openrouter/free).');
-    if (response.status === 429) throw new HttpError(429, 'Достигнут бесплатный лимит OpenRouter. Попробуй позже.');
+    if (response.status === 429) throw openRouterRateLimitError(response, result?.error);
     if (response.status === 404) throw new HttpError(502, 'OpenRouter не нашёл выбранную модель. Проверь OPENROUTER_MODEL в outputs/.env.');
     if (response.status >= 500) {
       const unavailable = new HttpError(502, 'Бесплатные модели OpenRouter временно недоступны.');
@@ -711,6 +748,7 @@ async function generateOpenRouterRecipeAttempt(prepared, apiKey, attempt) {
 }
 
 async function generateOpenRouterRecipe(prepared, apiKey) {
+  if (openRouterDailyReset > Date.now()) throw openRouterDailyLimitError(openRouterDailyReset);
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const request = attempt === 1 ? prepared : {
       ...prepared,

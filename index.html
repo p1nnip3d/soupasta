@@ -2487,6 +2487,7 @@
         if (!response.ok) {
           const error = new Error(result.error || 'Не удалось выполнить запрос к магазину.');
           error.status = response.status;
+          error.code = typeof result.code === 'string' ? result.code : '';
           throw error;
         }
         return result;
@@ -3190,15 +3191,22 @@
         if (error.name === 'TimeoutError') {
           if (recipeHistory.owner === owner) updateDishPromptFeedback('error', 'Ответ не получен', 'Прошла минута. Попробуй ещё раз.', error.message);
         } else {
+          const isRateLimited = error.status === 429 || error.code === 'openrouter_model_busy';
           const fallback = generateRecipeFromDish(raw);
           const fallbackMatchesDiets = fallback && diets.every(diet => fallback[diet] === true);
           if (fallbackMatchesDiets) {
             const [recipe] = rememberRecipes(request, [{...fallback, source:'local'}], owner);
             if (recipeHistory.owner !== owner) return;
-            updateDishPromptFeedback('fallback', 'Нашёлся домашний вариант', 'ИИ пока не ответил, поэтому я показал встроенный рецепт. Его продукты тоже можно подобрать в магазине.', error.message, true);
+            if (isRateLimited) {
+              updateDishPromptFeedback('fallback', 'Есть встроенный рецепт', error.message, '', true);
+            } else {
+              updateDishPromptFeedback('fallback', 'Нашёлся домашний вариант', 'ИИ пока не ответил, поэтому я показал встроенный рецепт. Его продукты тоже можно подобрать в магазине.', error.message, true);
+            }
             showPreparedRecipe(recipe);
           } else if (recipeHistory.owner === owner) {
-            updateDishPromptFeedback('error', 'Не получилось собрать рецепт', 'Сейчас нейросеть не смогла ответить. Попробуй ещё раз чуть позже.', error.message);
+            updateDishPromptFeedback('error', 'Не получилось собрать рецепт',
+              isRateLimited ? error.message : 'Сейчас нейросеть не смогла ответить. Попробуй ещё раз чуть позже.',
+              isRateLimited ? '' : error.message);
           }
         }
       } finally {
