@@ -24,9 +24,6 @@
     button, input, select { font: inherit; }
     button { cursor: pointer; }
     .page { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
-    header { min-height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
-    .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-family: var(--serif); font-size: 23px; letter-spacing: -.7px; }
-    .brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 50%; background: var(--green); color: white; font-family: var(--sans); font-size: 18px; }
     .home-hero {
       display: grid;
       justify-items: center;
@@ -38,7 +35,45 @@
       padding: clamp(34px, 6vw, 70px) 0 26px;
       text-align: center;
     }
-    .home-hero-mark { width: clamp(54px, 8vw, 82px); height: auto; margin-bottom: 18px; }
+    .home-hero-art { position: relative; width: clamp(54px, 8vw, 82px); aspect-ratio: 1; margin-bottom: 18px; }
+    .home-hero-mark { width: 100%; height: auto; }
+    .dish-cooking { position: absolute; inset: -8px; }
+    .dish-cooking:not([hidden]) + .home-hero-mark { visibility: hidden; }
+    .dish-cooking-pot, .dish-cooking-lid { position: absolute; inset: 0; }
+    .dish-cooking .pixel-icon { width: 100%; height: 100%; }
+    .dish-cooking-pot { --icon-ink: #234132; --icon-fill: #5d9a6a; --icon-highlight: #a2cf8a; --icon-accent: #39774e; }
+    .dish-cooking-lid {
+      --icon-ink: #234132;
+      --icon-fill: #8cbd70;
+      --icon-highlight: #c0d88d;
+      --icon-accent: #f4c15d;
+      animation: cooking-lid 1.5s steps(4, end) infinite;
+    }
+    .dish-cooking-steam {
+      position: absolute;
+      top: 13%;
+      left: 29%;
+      width: 10%;
+      height: 20%;
+      background: #769e7d;
+      clip-path: polygon(55% 0, 100% 0, 100% 28%, 66% 28%, 66% 52%, 82% 52%, 82% 77%, 49% 77%, 49% 100%, 0 100%, 0 74%, 32% 74%, 32% 51%, 16% 51%, 16% 26%, 55% 26%);
+      opacity: .75;
+      animation: cooking-steam 1.8s steps(6, end) infinite;
+    }
+    .dish-cooking-steam:nth-child(2) { top: 8%; left: 46%; animation-delay: -.6s; }
+    .dish-cooking-steam:nth-child(3) { left: 63%; animation-delay: -1.2s; }
+    @keyframes cooking-lid {
+      0%, 40%, 82%, 100% { transform: translateY(0); }
+      62% { transform: translateY(-5%); }
+    }
+    @keyframes cooking-steam {
+      0% { transform: translateY(45%); opacity: 0; }
+      28% { opacity: .8; }
+      100% { transform: translateY(-68%); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dish-cooking-lid, .dish-cooking-steam { animation: none; }
+    }
     .home-hero h1 {
       margin: 0 0 24px;
       color: var(--ink);
@@ -55,23 +90,20 @@
       width: min(100%, 660px);
       gap: 8px;
       padding: 8px;
-      border: 1px solid #ccd9ca;
-      border-radius: 19px;
-      background: #fff;
-      box-shadow: 0 8px 28px rgba(38, 55, 42, .06);
+      border-radius: 28px;
     }
-    .dish-maker-form:focus-within { border-color: #8ba68c; }
     .dish-maker-input {
       width: 100%;
       min-width: 0;
       min-height: 52px;
       padding: 0 12px;
       border: 0;
-      border-radius: 9px;
+      border-radius: 20px;
       background: transparent;
       color: var(--ink);
       font-size: 16px;
     }
+    .dish-maker-input::placeholder { color: #627065; }
     .dish-maker-submit {
       min-height: 52px;
       padding: 0 19px;
@@ -82,22 +114,61 @@
       font-size: 14px;
       font-weight: 650;
     }
-    .dish-maker-message { min-height: 18px; max-width: 660px; margin: 10px 0 0; color: #5f6b61; font-size: 13px; line-height: 1.45; }
+    .dish-maker-message { min-height: 1.45em; max-width: 660px; margin: 10px 0 0; color: #5f6b61; font-size: 13px; line-height: 1.45; }
     .dish-maker-message.error { color: #9c4134; }
     .pantry-options { max-width: 880px; margin: 0 auto clamp(32px, 6vw, 70px); }
-    .pantry-options summary {
+    .pantry-summary {
       width: fit-content;
       margin: auto;
       padding: 11px 16px;
-      border: 1px solid #dce6dc;
-      border-radius: 12px;
-      background: #edf3e9;
+      border-radius: 999px;
       color: var(--green);
       font-size: 14px;
       font-weight: 650;
       cursor: pointer;
     }
     .pantry-options[open] .finder { margin-top: 14px; }
+    .pantry-status { margin: 12px 0 0; color: #516558; font-size: 14px; text-align: center; }
+    .pantry-status:empty { display: none; }
+    .pantry-status.error { color: #9c4134; }
+    .pantry-results { margin-top: 24px; }
+    .pantry-results h2 { margin: 0 0 4px; font-family: var(--serif); font-size: 26px; font-weight: 500; }
+    .pantry-results .history-meta { margin: 0 0 16px; }
+    .history-entry { grid-column: 1 / -1; min-width: 0; margin-bottom: 14px; }
+    .history-entry + .history-entry { padding-top: 24px; border-top: 1px solid var(--line); }
+    .history-entry h2 { margin: 3px 0 13px; font-family: var(--serif); font-size: 23px; font-weight: 500; overflow-wrap: anywhere; }
+    .history-meta, .recipe-request { color: #516558; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+    .recipe-request { margin: 0 0 18px; }
+    .history-account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+    .history-account-actions[hidden], .history-account-actions button[hidden] { display: none; }
+    .account-entry { margin-inline-start: auto; flex: none; }
+    .account-entry[hidden] { display: none; }
+    .account-dialog {
+      width: min(440px, calc(100% - 32px));
+      max-height: calc(100% - 32px);
+      padding: 22px;
+      border: 1px solid #dce6da;
+      border-radius: 22px;
+      background: #fafbf8;
+      color: var(--ink);
+      box-shadow: 0 14px 40px rgba(25, 51, 34, .22);
+    }
+    .account-dialog::backdrop { background: rgba(24, 44, 31, .4); }
+    .account-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+    .account-heading h2 { margin: 0; font-family: var(--serif); font-size: 27px; font-weight: 500; }
+    .account-dialog form, .account-dialog section { display: grid; gap: 12px; }
+    .account-dialog [hidden] { display: none !important; }
+    .account-field { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
+    .account-field input { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid #cfdcce; border-radius: 12px; background: white; font-size: 16px; }
+    .account-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .account-dialog p { margin: 0; overflow-wrap: anywhere; }
+    .account-store-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+    .account-store-section h3 { margin: 0; font-size: 15px; }
+    #accountStorePanel { display: grid; gap: 8px; }
+    #accountStorePanel .store-form input { min-width: 0; }
+    .account-dialog .account-message { margin-top: 12px; color: #365d44; font-size: 14px; line-height: 1.5; }
+    .account-message:empty { display: none; }
+    .account-message.error { color: #9c4134; }
 
     .finder { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(280px, .85fr); gap: 0; overflow: hidden; border: 1px solid #e8e7df; border-radius: 18px; background: #fff; box-shadow: 0 16px 45px rgba(44,49,39,.045); }
     .finder-main { padding: 28px 30px 25px; }
@@ -124,7 +195,6 @@
     .diet input:checked + span { border-color: #a7b8a4; background: var(--green-soft); color: var(--green); }
     .action-row { display: flex; align-items: center; gap: 11px; margin-top: 22px; }
     .primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 47px; padding: 0 20px; border: 0; border-radius: 9px; background: var(--green); color: white; font-size: 13px; font-weight: 650; box-shadow: 0 5px 12px rgba(49,91,67,.15); transition: transform .15s, background .15s; }
-    .primary:hover { transform: translateY(-1px); background: #274c37; }
     .primary svg { width: 16px; height: 16px; }
     .random-button { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #62675f; font-size: 12px; }
     .random-button:hover { color: var(--green); }
@@ -234,7 +304,6 @@
     @media (max-width: 560px) {
       .page { width: min(100% - 30px, 440px); }
       header { min-height: 69px; }
-      .brand { font-size: 20px; }
       .finder-main, .finder-options { padding: 21px 18px; }
       .field-hint { display: none; }
       .action-row { align-items: stretch; flex-direction: column; }
@@ -269,16 +338,13 @@
       --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     }
     html { scroll-behavior: smooth; }
-    body { min-width: 320px; font-size: 16px; -webkit-font-smoothing: antialiased; }
+    body { font-size: 16px; -webkit-font-smoothing: antialiased; }
     button, input, select { -webkit-tap-highlight-color: transparent; }
     button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
       outline: 3px solid rgba(47,99,72,.35);
       outline-offset: 3px;
     }
     .page { width: min(1120px, calc(100% - 64px)); }
-    header { min-height: 80px; border-color: #e4e9e3; }
-    .brand { gap: 12px; font-family: var(--sans); font-size: 21px; font-weight: 700; letter-spacing: -.6px; }
-    .brand-mark { width: 38px; height: 38px; border-radius: 13px; font-size: 19px; font-weight: 700; }
 
     .finder { border-color: #e0e7e0; border-radius: 24px; box-shadow: 0 12px 36px rgba(38,55,42,.05); }
     .finder-main { padding: 32px; }
@@ -365,9 +431,6 @@
     @media (max-width: 560px) {
       body { font-size: 16px; }
       .page { width: calc(100% - 36px); max-width: 440px; }
-      header { min-height: 68px; }
-      .brand { gap: 9px; font-size: 19px; }
-      .brand-mark { width: 35px; height: 35px; border-radius: 12px; font-size: 17px; }
       .finder { border-radius: 21px; }
       .finder-main, .finder-options { padding: 22px 18px; }
       .field-label { align-items: flex-start; font-size: 16px; }
@@ -458,46 +521,136 @@
     .footer-heart { display: inline-block; width: 16px; height: 16px; margin-left: 3px; vertical-align: -4px; --icon-ink: #8c392f; --icon-fill: #e66c56; --icon-highlight: #ffc8ae; }
     .footer-heart .pixel-art { width: 100%; height: 100%; }
 
-    html { scroll-padding-bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
-    body { padding-bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
+    :root {
+      --glass-ink: #244431;
+      --glass-regular: #f8faf5;
+      --glass-clear: #fffbef;
+      --glass-edge: rgba(84, 110, 88, .24);
+      --glass-sheen: linear-gradient(155deg, rgba(255, 255, 255, .78), transparent 48%);
+      --glass-filter: none;
+      --glass-clear-filter: none;
+      --glass-highlight: inset 0 1px 1px rgba(255, 255, 255, .96), inset 0 -1px 2px rgba(95, 117, 90, .15);
+      --glass-shadow: 0 2px 5px rgba(30, 54, 38, .09), 0 9px 23px rgba(30, 54, 38, .12);
+      --tab-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      :root {
+        --glass-regular: rgba(246, 250, 242, .78);
+        --glass-clear: rgba(255, 251, 237, .57);
+        --glass-filter: blur(22px) saturate(1.45);
+        --glass-clear-filter: blur(12px) saturate(1.3);
+      }
+    }
+
+    .glass-surface {
+      border: 1px solid var(--glass-edge);
+      background: var(--glass-sheen), var(--glass-regular);
+      color: var(--glass-ink);
+      box-shadow: var(--glass-highlight), var(--glass-shadow);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+    }
+    :is(.recipe-back, .pantry-summary, .favorite) {
+      border-radius: 999px;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    html {
+      scroll-padding-top: calc(78px + env(safe-area-inset-top, 0px));
+      scroll-padding-bottom: calc(78px + var(--tab-bottom));
+    }
+    body { padding-bottom: calc(78px + var(--tab-bottom)); }
+    .app-toolbar {
+      position: sticky;
+      z-index: 4;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: calc(72px + env(safe-area-inset-top, 0px));
+      padding-top: env(safe-area-inset-top, 0px);
+      pointer-events: none;
+    }
+    .app-toolbar > * { pointer-events: auto; }
+    .brand { display: inline-flex; align-items: center; min-width: 0; min-height: 46px; padding-block: 3px; border-radius: 10px; text-decoration: none; transition: transform .18s ease; }
+    .brand-logo { display: block; width: auto; max-width: 100%; height: 56px; object-fit: contain; }
+    .recipe-back {
+      display: inline-flex;
+      align-items: center;
+      flex: none;
+      gap: 7px;
+      min-height: 46px;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .recipe-back[hidden] { display: none; }
+    .recipe-back .pixel-icon { transform: scaleX(-1); }
+
     .tab-bar {
+      --tab-inset: 6px;
+      --tab-gap: 3px;
       position: fixed;
       z-index: 5;
-      inset-inline: 0;
-      bottom: max(12px, env(safe-area-inset-bottom, 0px));
-      width: min(calc(100% - 32px), 420px);
+      inset-inline: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+      bottom: var(--tab-bottom);
+      max-width: 420px;
       margin-inline: auto;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 4px;
-      padding: 7px;
-      border: 1px solid #dde6dc;
-      border-radius: 20px;
-      background: rgba(251, 252, 249, .96);
-      backdrop-filter: blur(16px);
-      box-shadow: 0 6px 28px rgba(38, 55, 42, .12);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--tab-gap);
+      padding: var(--tab-inset);
+      border-radius: 999px;
     }
     .tab-link {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       min-height: 54px;
-      padding: 5px 2px;
-      border-radius: 13px;
-      color: #5f6e63;
+      padding: 4px 3px;
+      border-radius: 999px;
+      color: #344c3b;
       text-decoration: none;
-      font-size: 12px;
+      font-size: .75rem;
       line-height: 1.2;
+      white-space: nowrap;
+      transition: color .18s ease, transform .18s ease;
+      --icon-fill: #f8f5e9;
+      --icon-accent: #b8c8a4;
     }
-    .tab-link:hover { background: #edf2eb; }
-    .tab-link[aria-current="page"] { background: #e3eddd; color: #244833; font-weight: 750; }
-    .tab-link:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+    .tab-link[aria-current="page"] {
+      background: rgba(150, 178, 137, .34);
+      color: #183b28;
+      font-weight: 700;
+      --icon-fill: #fff4ce;
+      --icon-accent: #d9a249;
+    }
+    @supports selector(.tab-bar:has(a)) {
+      .tab-bar::before {
+        position: absolute;
+        inset-block: var(--tab-inset);
+        inset-inline-start: var(--tab-inset);
+        width: calc((100% - 2 * var(--tab-inset) - 3 * var(--tab-gap)) / 4);
+        border-radius: 999px;
+        background: linear-gradient(150deg, rgba(224, 239, 213, .83), rgba(166, 192, 158, .46));
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, .86), inset 0 0 0 1px rgba(75, 111, 74, .16);
+        transform: translateX(0);
+        transition: transform .28s cubic-bezier(.2, .8, .25, 1);
+        pointer-events: none;
+        content: '';
+      }
+      .tab-bar:has([data-section="recipes"][aria-current="page"])::before { transform: translateX(calc(100% + var(--tab-gap))); }
+      .tab-bar:has([data-section="history"][aria-current="page"])::before { transform: translateX(calc(200% + 2 * var(--tab-gap))); }
+      .tab-bar:has([data-section="saved"][aria-current="page"])::before { transform: translateX(calc(300% + 3 * var(--tab-gap))); }
+      .tab-link[aria-current="page"] { background: transparent; }
+    }
     .tab-icon { position: relative; display: grid; place-items: center; width: 26px; height: 24px; }
     .tab-icon .pixel-icon { width: 24px; height: 24px; }
-    .tab-link { --icon-fill: #f8f5e9; --icon-accent: #b8c8a4; }
-    .tab-link[aria-current="page"] { --icon-fill: #fff4ce; --icon-accent: #d9a249; }
     .tab-link[data-section="saved"][aria-current="page"] { --icon-ink: #8c392f; --icon-fill: #e66c56; --icon-highlight: #ffc8ae; }
     .tab-count {
       position: absolute;
@@ -513,62 +666,115 @@
       line-height: 1.25;
       text-align: center;
     }
-    .results-reset { align-self: start; }
-    .results-reset[hidden] { display: none; }
 
-    .primary, .dish-maker-submit, .random-button, .store-action, .store-link, .store-select-product, .card-meta .open-recipe {
+    .dish-maker-form { box-shadow: var(--glass-highlight), 0 8px 24px rgba(38, 55, 42, .09); }
+    .dish-maker-form:focus-within { border-color: #6f9575; }
+    .pantry-summary { min-height: 44px; box-shadow: var(--glass-highlight), 0 3px 9px rgba(38, 55, 42, .07); }
+    .favorite {
+      padding: 0;
+      background-color: var(--glass-clear);
+      -webkit-backdrop-filter: var(--glass-clear-filter);
+      backdrop-filter: var(--glass-clear-filter);
+    }
+    .favorite .pixel-icon { width: 24px; height: 24px; }
+    .favorite[aria-pressed="true"] {
+      background-color: #ffe8df;
+      border-color: #bd7667;
+      --icon-ink: #8c392f;
+      --icon-fill: #e66c56;
+      --icon-highlight: #ffc8ae;
+    }
+
+    :is(.primary, .dish-maker-submit, .random-button, .store-action, .store-link, .store-select-product, .card-meta .open-recipe) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 7px;
+      border-radius: 999px;
+      transition: transform .18s ease, background-color .18s ease;
     }
-    .primary, .dish-maker-submit, .store-action.primary-small {
-      background: #2b5a40;
-      box-shadow: inset 0 -3px 0 #214832;
+    :is(.primary, .dish-maker-submit, .store-action.primary-small) {
+      border: 1px solid #214c35;
+      background: linear-gradient(155deg, rgba(208, 245, 191, .24), transparent 60%), #24543b;
+      color: #fff;
+      box-shadow: inset 0 1px 1px rgba(247, 255, 228, .46), inset 0 -1px 2px rgba(9, 40, 22, .4), 0 3px 9px rgba(28, 71, 46, .19);
       --icon-accent: #fbd58b;
-      --icon-fill: #cbdcbc;
+      --icon-fill: #dbeec8;
     }
-    .primary:hover, .dish-maker-submit:hover, .store-action.primary-small:hover:not(:disabled) { background: #234a35; }
-    .random-button, .store-action, .store-select-product, .card-meta .open-recipe {
-      background: #faf8ee;
-      border: 1px solid #dbe4d6;
-      color: #2d553d;
-      border-radius: 11px;
-      --icon-accent: #c78f31;
+    :is(.random-button, .store-action:not(.primary-small), .store-link, .store-select-product, .card-meta .open-recipe, .suggestion, .diet span) {
+      border: 1px solid #d5e1d3;
+      background: #f1f6ee;
+      color: #2a4d35;
+      --icon-accent: #b07d2a;
       --icon-fill: #f8dfa1;
     }
-    .store-action.primary-small { color: #fff; border-color: #2b5a40; }
-    .card-meta .open-recipe { padding-inline: 9px; }
-    .random-button:hover, .store-action:not(.primary-small):hover:not(:disabled), .store-select-product:hover, .card-meta .open-recipe:hover { background: #e8efdf; }
-    .store-product.selected .store-select-product, .store-product.selected .store-select-product:hover { background: #dcebd9; border-color: #72956c; color: #234a35; }
-    .favorite, .serving-control button { background: #fffaf0; border: 1px solid #dbe4d6; color: #31573f; border-radius: 12px; }
-    .favorite .pixel-icon { width: 24px; height: 24px; }
-    .favorite:hover, .serving-control button:hover { background: #edf2e4; }
-    .favorite[aria-pressed="true"] { background: #fff0e5; border-color: #edc3b0; --icon-ink: #8c392f; --icon-fill: #e66c56; --icon-highlight: #ffc8ae; }
+    :is(.store-product.selected .store-select-product, .diet input:checked + span) {
+      border-color: #7b9d79;
+      background: #dcebd9;
+      color: #234a35;
+    }
+    .card-meta .open-recipe { min-height: 44px; padding-inline: 11px; }
+    .store-link { text-decoration: none; }
+    .serving-control {
+      gap: 6px;
+      padding: 2px;
+      border: 1px solid #dce6da;
+      border-radius: 999px;
+      background: #edf3e9;
+      color: #234a35;
+    }
+    .serving-control b { min-width: 2ch; text-align: center; }
+    .serving-control button {
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: inherit;
+      transition: background-color .18s ease, transform .18s ease;
+    }
+    .serving-control button:active { background: #d5e7d3; }
     .ingredient-chip button { display: grid; place-items: center; }
     .ingredient-chip .pixel-icon { width: 12px; height: 12px; }
-    .primary:active, .dish-maker-submit:active:not(:disabled), .random-button:active, .store-action:active:not(:disabled), .store-select-product:active, .tab-link:active, .favorite:active, .serving-control button:active { transform: translateY(1px); }
-    .dish-maker-submit:disabled { opacity: .65; cursor: wait; }
+
+    @media (hover: hover) {
+      .tab-link:not([aria-current="page"]):hover { background: rgba(154, 177, 147, .2); }
+      :is(.recipe-back, .pantry-summary, .favorite):hover {
+        box-shadow: var(--glass-highlight), 0 5px 18px rgba(29, 63, 39, .2);
+      }
+      :is(.primary, .dish-maker-submit, .store-action.primary-small):hover:not(:disabled) { background-color: #1c4630; }
+      :is(.random-button, .store-action:not(.primary-small), .store-link, .store-select-product, .card-meta .open-recipe, .serving-control button):hover:not(:disabled) { background-color: #e1eddf; }
+    }
+    :is(.brand, .recipe-back, .favorite, .tab-link, .primary, .dish-maker-submit, .random-button, .store-action, .store-select-product, .serving-control button, .pantry-summary):active:not(:disabled) { transform: scale(.97); }
+    :is(.tab-link, .brand, .recipe-back, .favorite, .pantry-summary):focus-visible, .diet input:focus-visible + span {
+      outline: 2px solid #2a593e;
+      outline-offset: 2px;
+    }
+    .tab-link:focus-visible { outline-offset: -3px; }
+    .dish-maker-submit:disabled, #findButton:disabled { opacity: .65; cursor: wait; }
     .recent-recipe { margin-top: 8px; }
-    .recent-recipe[hidden] { display: none; }
-    .recipe-details { width: min(100%, 860px); margin-inline: auto; padding-block: 22px 42px; }
+    .results-reset { align-self: start; }
+    .recent-recipe[hidden], .results-reset[hidden] { display: none; }
+    .recipe-details { width: min(100%, 860px); margin-inline: auto; padding-block: 12px 42px; }
     .recipe-sheet { overflow: hidden; border: 1px solid #dfe7de; border-radius: 22px; background: #fffefa; }
-    .recipe-back { margin-bottom: 13px; }
-    .recipe-back .pixel-icon { transform: scaleX(-1); }
     .recipe-title { overflow-wrap: anywhere; }
 
-    @media (max-width: 560px) {
-      html { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
-      body { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
-      .tab-bar {
-        bottom: 0;
-        width: 100%;
-        padding: 5px max(8px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
-        border-width: 1px 0 0;
-        border-radius: 0;
-        box-shadow: 0 -3px 16px rgba(38, 55, 42, .06);
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+      .glass-surface {
+        border-color: #6e8a72;
+        background: #f8faf6;
+        box-shadow: 0 2px 7px rgba(30, 54, 38, .12);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
       }
-      .tab-link { font-size: 11px; }
+      .favorite { background-color: #fffaf0; }
+      .tab-bar::before { background: #d9e9d3; }
+    }
+    @media (max-width: 560px) {
+      .app-toolbar { min-height: calc(64px + env(safe-area-inset-top, 0px)); }
+      .brand-logo { height: clamp(35px, 12vw, 49px); }
+      .tab-bar { max-width: 386px; }
+      .tab-link { padding-inline: 0; font-size: clamp(.65rem, 2.8vw, .75rem); }
     }
     @media (max-width: 400px) {
       .home-hero { min-height: 335px; }
@@ -581,26 +787,39 @@
 </head>
 <body>
   <div class="page">
-    <header>
-      <a class="brand" href="#home" data-section="home" aria-label="SouPasta — на главную"><span class="brand-mark">S</span> SouPasta</a>
+    <header class="app-toolbar">
+      <button type="button" class="recipe-back glass-surface" id="recipeBack" hidden><span data-ui-icon="arrow"></span>Назад</button>
+      <a class="brand" href="#home" data-section="home" aria-label="SouPasta — на главную">
+        <img class="brand-logo" src="/SouPasta-header.svg" alt="SouPasta" width="202" height="56">
+      </a>
+      <button class="store-action account-entry" id="accountButton" type="button" hidden>Войти</button>
     </header>
 
     <main id="top">
       <div id="homeView">
         <section class="home-hero" aria-labelledby="homeTitle">
-          <img class="home-hero-mark pixel-art" src="/assets/soupasta-lemon.png" alt="" width="256" height="256">
+          <div class="home-hero-art" aria-hidden="true">
+            <div class="dish-cooking" id="dishCooking" hidden>
+              <span class="dish-cooking-steam"></span>
+              <span class="dish-cooking-steam"></span>
+              <span class="dish-cooking-steam"></span>
+              <span class="dish-cooking-pot" data-ui-icon="cookingPot"></span>
+              <span class="dish-cooking-lid" data-ui-icon="cookingLid"></span>
+            </div>
+            <img class="home-hero-mark pixel-art" src="/assets/soupasta-lemon.png" alt="" width="256" height="256">
+          </div>
           <h1 id="homeTitle" tabindex="-1">Что приготовить <em>сегодня?</em></h1>
-          <form class="dish-maker-form" id="dishPromptForm">
+          <form class="dish-maker-form glass-surface" id="dishPromptForm">
             <input class="dish-maker-input" id="dishPromptInput" type="text" maxlength="100" placeholder="Например, паста с лососем" aria-label="Название блюда" required>
-            <button class="dish-maker-submit" type="submit"><span data-ui-icon="sparkle"></span><span data-submit-label>Собрать рецепт</span></button>
+            <button class="dish-maker-submit" type="submit"><span data-ui-icon="sparkle"></span>Собрать рецепт</button>
           </form>
           <p class="dish-maker-message" id="dishPromptMessage" role="status" aria-live="polite"></p>
           <button class="store-action recent-recipe" id="openPreparedRecipe" type="button" hidden>Открыть рецепт</button>
         </section>
 
         <details class="pantry-options">
-          <summary>Подобрать по продуктам</summary>
-          <section class="finder" aria-label="Подбор рецепта">
+          <summary class="pantry-summary glass-surface">Подобрать по продуктам</summary>
+          <form class="finder" id="pantryForm" aria-label="Подбор рецептов по продуктам">
             <div class="finder-main">
               <label class="field-label" for="ingredientInput">Что у тебя есть? <span class="field-hint">Добавь продукты и нажми Enter</span></label>
               <div class="ingredient-box" id="ingredientBox">
@@ -608,10 +827,10 @@
               </div>
               <div class="suggestion-row">
                 <span>Добавить:</span>
-                <button class="suggestion" data-ingredient="яйца">яйца</button>
-                <button class="suggestion" data-ingredient="помидоры">помидоры</button>
-                <button class="suggestion" data-ingredient="картофель">картофель</button>
-                <button class="suggestion" data-ingredient="курица">курица</button>
+                <button class="suggestion" type="button" data-ingredient="яйца">яйца</button>
+                <button class="suggestion" type="button" data-ingredient="помидоры">помидоры</button>
+                <button class="suggestion" type="button" data-ingredient="картофель">картофель</button>
+                <button class="suggestion" type="button" data-ingredient="курица">курица</button>
               </div>
             </div>
             <div class="finder-options">
@@ -627,12 +846,18 @@
               </div>
             </div>
             <div class="action-row" style="grid-column:1 / -1; padding:0 30px 25px; margin:0;">
-              <button class="primary" id="findButton">
+              <button class="primary" id="findButton" type="submit">
                 <span data-ui-icon="search"></span>
                 Подобрать рецепты
               </button>
-              <button class="random-button" id="randomButton"><span data-ui-icon="shuffle"></span>Удиви меня</button>
+              <button class="random-button" id="randomButton" type="button"><span data-ui-icon="shuffle"></span>Удиви меня</button>
             </div>
+          </form>
+          <p class="pantry-status" id="pantryStatus" role="status"></p>
+          <section class="pantry-results" id="pantryResults" aria-labelledby="pantryResultsTitle" hidden>
+            <h2 id="pantryResultsTitle" tabindex="-1">Варианты из твоих продуктов</h2>
+            <p class="history-meta" id="pantryResultsQuery"></p>
+            <div class="recipe-grid" id="pantryRecipeGrid"></div>
           </section>
         </details>
       </div>
@@ -643,6 +868,10 @@
           <div class="results-caption" id="resultsCaption">Несколько простых рецептов, чтобы решить вопрос с ужином.</div>
           <button class="store-action results-reset" id="resetRecipeResults" type="button" hidden>Все рецепты</button>
         </div>
+        <div class="history-account-actions" id="historyAccountActions" hidden>
+          <button class="store-action" id="importGuestHistory" type="button" hidden>Синхронизировать рецепты с этого устройства</button>
+          <button class="store-action" id="retryHistorySync" type="button" hidden>Повторить синхронизацию</button>
+        </div>
         <div class="recipe-grid" id="recipeGrid" aria-live="polite"></div>
       </section>
       <section class="recipe-details" id="recipeDetails" aria-labelledby="recipeTitle" hidden></section>
@@ -650,18 +879,64 @@
     <footer><span>SouPasta — идеи для повседневной кухни</span><span>Готовь в своём ритме <i class="footer-heart" data-ui-icon="heart" aria-hidden="true"></i></span></footer>
   </div>
 
-  <nav class="tab-bar" id="mainNavigation" aria-label="Разделы SouPasta">
+  <nav class="tab-bar glass-surface" id="mainNavigation" aria-label="Разделы SouPasta">
     <a class="tab-link" href="#home" data-section="home" aria-current="page"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="home"></span></span>Главная</a>
     <a class="tab-link" href="#recipes" data-section="recipes"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="book"></span></span>Рецепты</a>
+    <a class="tab-link" href="#history" data-section="history"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="history"></span></span>История</a>
     <a class="tab-link" href="#saved" data-section="saved"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="heart"></span><span class="tab-count" id="savedCount" hidden></span></span>Сохранённое</a>
   </nav>
 
-  <script>
+  <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+    <div class="account-heading">
+      <h2 id="accountTitle">Войти</h2>
+      <button class="store-action" id="accountClose" type="button" aria-label="Закрыть"><span data-ui-icon="close"></span></button>
+    </div>
+    <form id="accountForm" hidden>
+      <label class="account-field">Электронная почта<input type="email" name="email" autocomplete="username" required></label>
+      <label class="account-field">Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="store-action primary-small" id="accountSubmit" type="submit">Войти</button>
+      <div class="account-buttons">
+        <button class="store-action" id="accountSwap" type="button">Создать аккаунт</button>
+        <button class="store-action" id="accountReset" type="button">Забыл пароль</button>
+        <button class="store-action" id="accountBack" type="button" hidden>Вернуться ко входу</button>
+      </div>
+    </form>
+    <section id="accountSummary" hidden>
+      <p><strong id="accountAddress"></strong></p>
+      <p id="accountDetails"></p>
+      <div class="account-buttons">
+        <button class="store-action primary-small" id="accountConfirm" type="button" hidden>Я подтвердил почту</button>
+        <button class="store-action" id="accountResend" type="button" hidden>Отправить письмо снова</button>
+        <button class="store-action" id="accountLeave" type="button">Выйти</button>
+      </div>
+    </section>
+    <section class="account-store-section" id="accountStoreSection" aria-labelledby="accountStoreTitle" hidden>
+      <h3 id="accountStoreTitle">Yerevan City</h3>
+      <div id="accountStorePanel"></div>
+    </section>
+    <p class="account-message" id="accountMessage" role="status">Подключаю вход…</p>
+  </dialog>
+
+  <script type="module">
+    import {connectRecipeAccount, createRecipeHistory} from '/recipe-account.mjs';
+    const firebaseConfig = typeof __FIREBASE_CONFIG__ === 'undefined' ? null : __FIREBASE_CONFIG__;
     const pixelColors = {i:'pixel-ink', f:'pixel-fill', a:'pixel-accent', h:'pixel-highlight'};
     function mirrorPixels(half) {
       return half.map(row => row + [...row].reverse().join(''));
     }
     const pixelArtRows = {
+      cookingPot: [
+        '................', '................', '................', '................',
+        '................', '................', '................', '..iiiiiiiiiiii..',
+        'iiihfffffaaaaiii', 'iaihhffffffaaiai', 'iiihhffffffaaiii', '..ihffffffaaai..',
+        '..iffffffaaaai..', '...iaaaaaaaai...', '....iiiiiiii....', '................',
+      ],
+      cookingLid: [
+        '................', '................', '................', '.......ii.......',
+        '......iaai......', '....iiiiiiii....', '...ihhffffaai...', '..iiiiiiiiiiii..',
+        '................', '................', '................', '................',
+        '................', '................', '................', '................',
+      ],
       heart: mirrorPixels([
         '...iii..', '..ifffi.', '.ifhhffi', '.ifhffff', '.iffffff', '.iffffff',
         '..ifffff', '...iffff', '....ifff', '.....iff', '......if', '.......i',
@@ -677,6 +952,11 @@
       clock: [
         '....iiii....', '..iiffffii..', '.iffffffffi.', '.ifffiffffi.',
         'iffffifffffi', 'iffffiiifffi', 'iffffffffffi', 'iffffffffffi',
+        '.iffffffffi.', '.iffffffffi.', '..iiffffii..', '....iiii....',
+      ],
+      history: [
+        '....iiii....', '..iiffffii..', '.iffffffffi.', '.ifffiffffi.',
+        'iffffifffffi', 'iffffifffffi', 'ifiiiifffffi', 'iffffffffffi',
         '.iffffffffi.', '.iffffffffi.', '..iiffffii..', '....iiii....',
       ],
       sprout: [
@@ -726,11 +1006,12 @@
 
     function pixelIcon(key) {
       const rows = pixelArtRows[key];
-      const left = Math.floor((16 - rows[0].length) / 2);
-      const top = Math.floor((16 - rows.length) / 2);
+      const size = key === 'history' ? 12 : 16;
+      const left = Math.floor((size - rows[0].length) / 2);
+      const top = Math.floor((size - rows.length) / 2);
       const pixels = rows.flatMap((row, y) => [...row.matchAll(/([ifah])\1*/g)].map(run =>
         `<rect class="${pixelColors[run[1]]}" x="${left + run.index}" y="${top + y}" width="${run[0].length}" height="1"/>`)).join('');
-      return `<svg class="pixel-art pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${pixels}</svg>`;
+      return `<svg class="pixel-art pixel-icon" viewBox="0 0 ${size} ${size}" aria-hidden="true" focusable="false">${pixels}</svg>`;
     }
 
     function pixelIllustration(key, className='pixel-art') {
@@ -811,9 +1092,15 @@
     const dishPromptForm = document.getElementById('dishPromptForm');
     const dishPromptInput = document.getElementById('dishPromptInput');
     const dishPromptMessage = document.getElementById('dishPromptMessage');
+    const dishCooking = document.getElementById('dishCooking');
+    const pantryForm = document.getElementById('pantryForm');
+    const pantryStatus = document.getElementById('pantryStatus');
+    const pantryResults = document.getElementById('pantryResults');
+    const pantryRecipeGrid = document.getElementById('pantryRecipeGrid');
     const ingredientBox = document.getElementById('ingredientBox');
     const recipeGrid = document.getElementById('recipeGrid');
     const recipeDetails = document.getElementById('recipeDetails');
+    const recipeBack = document.getElementById('recipeBack');
     const resultsView = document.getElementById('ideas');
     const homeView = document.getElementById('homeView');
     const homeTitle = document.getElementById('homeTitle');
@@ -823,19 +1110,25 @@
     const navigationLinks = document.querySelectorAll('#mainNavigation .tab-link');
     let activeSection = 'home';
     let recipeResults = null;
-    const sessionRecipes = new Map();
+    const historyDate = new Intl.DateTimeFormat('ru-RU', {dateStyle:'medium', timeStyle:'short'});
+    const recipeHistory = createRecipeHistory(refreshHistory);
+    let displayedHistoryOwner = null;
     let preparedRecipe = null;
     let currentRecipe = null;
     let currentServings = 2;
     const API_TOKEN = typeof __APP_API_TOKEN__ === 'undefined' ? '' : __APP_API_TOKEN__;
     const dishImageAvailable = '__DISH_IMAGE_ENABLED__' === 'true';
+    const storeLinkAvailable = '__STORE_LINKING_ENABLED__' === 'true';
     let dishImageRequest = null;
     let dishImageUrl = '';
     const store = {
       connected: false, addresses: [], addressId: '', loginStep: 'phone', phone: '',
       message: '', messageType: '', productsByKey: {}, selections: {}, searchStarted: false,
-      searchRequest: null, adding: false, cart: null, cartLoading: false
+      searchRequest: null, adding: false, cart: null, cartLoading: false,
+      linked: false, linkExpired: false, phoneSuffix: '', linkBusy: false, linkMessage: '', linkError: false
     };
+    let shopOwner = null;
+    let shopVersion = 0;
     let saved = new Set(JSON.parse(localStorage.getItem('vkusno-saved') || '[]'));
 
     function cleanText(text) { return text.toLowerCase().replaceAll('ё','е').trim(); }
@@ -1013,11 +1306,12 @@
       return [...merged.values()];
     }
     function addIngredient(raw) {
-      const name = raw.trim().replace(/[,;]+$/,'');
-      if (!name) return;
-      const key = canonicalize(name);
-      if (ingredientKeys.some(item => item.key === key)) { ingredientInput.value = ''; return; }
-      ingredientKeys.push({name, key});
+      for (const part of raw.split(/[;\n]|,(?!\d)/u)) {
+        const name = part.trim();
+        if (!name) continue;
+        const key = canonicalize(name);
+        if (!ingredientKeys.some(item => item.key === key)) ingredientKeys.push({name, key});
+      }
       ingredientInput.value = '';
       renderIngredientChips();
     }
@@ -1032,52 +1326,70 @@
     }
     function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
     function activeDiets() { return [...document.querySelectorAll('.diet input:checked')].map(el => el.value); }
+    function rememberRecipes(request, variants, owner) {
+      const createdAt = Date.now();
+      const suffix = [...crypto.getRandomValues(new Uint32Array(2))].map(value => value.toString(36)).join('-');
+      const id = `${createdAt.toString(36)}-${suffix}`;
+      const entry = {id, createdAt, request, recipes:variants.map((recipe, index) => ({...recipe, id:`generated-${id}-${index}`}))};
+      recipeHistory.add(entry, owner);
+      return entry.recipes;
+    }
+    function historyEntryFor(recipeId) {
+      return recipeHistory.entries.find(entry => entry.recipes.some(recipe => recipe.id === recipeId));
+    }
+    function findRecipe(recipeId) {
+      return recipes.find(recipe => recipe.id === recipeId)
+        || historyEntryFor(recipeId)?.recipes.find(recipe => recipe.id === recipeId);
+    }
     function filteredRecipes() {
       const maxTime = Number(document.getElementById('timeSelect').value);
       const diets = activeDiets();
-      const pantry = ingredientKeys.map(item => item.key);
-      return recipes.map(recipe => {
-        const overlap = recipe.ingredients.filter(item => pantry.includes(item.key)).length;
-        const missing = recipe.ingredients.length - overlap;
-        return {...recipe, overlap, missing, score: pantry.length ? overlap / Math.max(1, recipe.ingredients.length) : 0};
-      }).filter(recipe => recipe.time <= maxTime)
-        .filter(recipe => !diets.includes('vegetarian') || recipe.vegetarian)
-        .filter(recipe => !diets.includes('dairyFree') || recipe.dairyFree)
-        .filter(recipe => !diets.includes('glutenFree') || recipe.glutenFree)
-        .sort((a,b) => pantry.length ? (b.overlap - a.overlap) || (a.missing - b.missing) || (a.time - b.time) : (a.time - b.time));
+      return recipes.filter(recipe => recipe.time <= maxTime && diets.every(diet => recipe[diet]));
     }
-    function renderCards(list, mode='ideas') {
+    function recipeCards(list, mode) {
       if (!list.length) {
-        recipeGrid.innerHTML = mode === 'saved'
+        return mode === 'saved'
           ? '<div class="empty-state"><b>Здесь появятся любимые рецепты</b><p>Нажми на сердечко в карточке, чтобы сохранить рецепт.</p></div>'
           : '<div class="empty-state"><b>Пока не нашлось идей</b><p>Попробуй убрать одно из ограничений или выбрать больше времени на готовку.</p></div>';
-        return;
       }
-      recipeGrid.innerHTML = list.map(recipe => {
-        let badge = mode === 'ideas' ? 'Идея на сегодня' : '';
-        if (mode === 'search' && recipe.overlap) badge = recipe.missing === 0 ? 'Всё уже есть!' : `Подходит · не хватает ${recipe.missing}`;
+      return list.map(recipe => {
+        const badge = mode === 'ideas' ? 'Идея на сегодня' : mode === 'history' && recipe.source === 'local' ? 'Встроенный рецепт' : '';
+        const recipeId = escapeHtml(recipe.id);
         return `<article class="recipe-card">
-          <div class="card-art" style="--art:${recipe.art}">
+          <div class="card-art" style="--art:${escapeHtml(recipe.art)}">
             ${badge ? `<span class="match-badge">${badge}</span>` : ''}
-            <button class="favorite" data-favorite="${recipe.id}" aria-pressed="${saved.has(recipe.id)}" aria-label="Сохранить рецепт">${pixelIcon('heart')}</button>
+            <button class="favorite glass-surface" data-favorite="${recipeId}" aria-pressed="${saved.has(recipe.id)}" aria-label="Сохранить рецепт">${pixelIcon('heart')}</button>
             ${pixelIllustration(recipe.artKey || 'dinner','recipe-pixel pixel-art')}
           </div>
           <div class="card-body">
             <div class="card-category">${escapeHtml(recipe.category)}</div>
             <h3 class="card-title">${escapeHtml(recipe.title)}</h3>
             <p class="card-description">${escapeHtml(recipe.description)}</p>
-            <div class="card-meta"><span>${pixelIcon('clock')} ${recipe.time} мин</span><span>${pixelIcon('sprout')} ${recipe.difficulty}</span><button class="open-recipe" data-open="${recipe.id}">Рецепт ${pixelIcon('arrow')}</button></div>
+            <div class="card-meta"><span>${pixelIcon('clock')} ${escapeHtml(recipe.time)} мин</span><span>${pixelIcon('sprout')} ${escapeHtml(recipe.difficulty)}</span><button class="open-recipe" data-open="${recipeId}">Рецепт ${pixelIcon('arrow')}</button></div>
           </div>
         </article>`;
       }).join('');
     }
+    function historyCards() {
+      const entries = recipeHistory.entries;
+      if (!entries.length) {
+        return '<div class="empty-state"><b>История пока пуста</b><p>Здесь появятся рецепты, которые ты сгенерируешь, и запросы к ним.</p></div>';
+      }
+      return entries.map(({createdAt, request, recipes:list}) => `
+        <section class="history-entry">
+          <div class="history-meta">${request.kind === 'pantry' ? 'По продуктам' : 'По названию'} · <time datetime="${new Date(createdAt).toISOString()}">${historyDate.format(createdAt)}</time></div>
+          <h2>${escapeHtml(request.text)}</h2>
+          <div class="recipe-grid">${recipeCards(list, 'history')}</div>
+        </section>`).join('');
+    }
     function updateSavedCount() {
       const count = document.getElementById('savedCount');
-      count.textContent = saved.size;
-      count.hidden = saved.size === 0;
+      const available = [...saved].filter(id => findRecipe(id)).length;
+      count.textContent = available;
+      count.hidden = available === 0;
     }
     function routeFromLocation() {
-      const match = /^#(home|recipes|saved)(?:\/([a-z0-9-]+))?$/u.exec(location.hash);
+      const match = /^#(home|recipes|history|saved)(?:\/([a-z0-9-]+))?$/u.exec(location.hash);
       if (match) return {section:match[1], recipeId:match[2]};
       return {section:location.hash === '#ideas' ? 'recipes' : 'home'};
     }
@@ -1097,7 +1409,9 @@
       const isSearch = section === 'recipes' && recipeResults !== null;
       let content;
       if (section === 'saved') {
-        content = {title:'Сохранённые рецепты', list:recipes.filter(recipe => saved.has(recipe.id)), mode:'saved'};
+        content = {title:'Сохранённые рецепты', list:[...saved].map(findRecipe).filter(Boolean), mode:'saved'};
+      } else if (section === 'history') {
+        content = {title:'История рецептов', caption:recipeHistory.status};
       } else if (isSearch) {
         content = recipeResults;
       } else {
@@ -1108,11 +1422,43 @@
       caption.textContent = content.caption || '';
       caption.hidden = !content.caption;
       resetRecipeResults.hidden = !isSearch;
-      renderCards(content.list, content.mode);
+      const importGuests = section === 'history' && recipeHistory.guestCount > 0;
+      const retry = section === 'history' && recipeHistory.canRetry;
+      document.getElementById('historyAccountActions').hidden = !importGuests && !retry;
+      document.getElementById('importGuestHistory').hidden = !importGuests;
+      document.getElementById('retryHistorySync').hidden = !retry;
+      recipeGrid.innerHTML = section === 'history' ? historyCards() : recipeCards(content.list, content.mode);
+    }
+    function refreshHistory(ownerChanged = false) {
+      if (ownerChanged) {
+        const previousOwner = displayedHistoryOwner;
+        displayedHistoryOwner = recipeHistory.owner;
+        preparedRecipe = null;
+        openPreparedRecipe.hidden = true;
+        pantryRecipeGrid.replaceChildren();
+        pantryResults.hidden = true;
+        pantryStatus.textContent = '';
+        dishPromptMessage.textContent = '';
+        if (previousOwner) {
+          dishPromptInput.value = '';
+          ingredientInput.value = '';
+          ingredientKeys.length = 0;
+          renderIngredientChips();
+        }
+        if (currentRecipe?.id.startsWith('generated-')) {
+          leaveRecipe();
+          history.replaceState(null, '', '#' + routeFromLocation().section);
+          renderLocation();
+        }
+      }
+      updateSavedCount();
+      const {section, recipeId} = routeFromLocation();
+      if (!currentRecipe && (section === 'history' || section === 'saved' || recipeId)) renderLocation();
     }
     function renderLocation(moveFocus = false, restoreScroll = false) {
       const {section, recipeId} = routeFromLocation();
-      const recipe = recipeId && (sessionRecipes.get(recipeId) || recipes.find(item => item.id === recipeId));
+      const recipe = recipeId && findRecipe(recipeId);
+      recipeBack.hidden = !recipe;
       let heading;
       if (recipe) {
         activateSection(section);
@@ -1122,7 +1468,7 @@
         if (currentRecipe?.id !== recipe.id) showRecipe(recipe);
         heading = document.getElementById('recipeTitle');
       } else {
-        if (recipeId) history.replaceState(null, '', '#' + section);
+        if (recipeId && (!firebaseConfig || !recipeId.startsWith('generated-'))) history.replaceState(null, '', '#' + section);
         leaveRecipe();
         renderSection(section);
         heading = section === 'home' ? homeTitle : resultsTitle;
@@ -1149,19 +1495,10 @@
       history.replaceState(null, '', '#' + activeSection);
       renderLocation(true);
     }
-    function doSearch() {
-      recipeResults = {
-        title:'Подходящие рецепты',
-        caption:ingredientKeys.length ? 'Сначала рецепты, в которых пригодится больше твоих продуктов.' : '',
-        list:filteredRecipes().slice(0, 6), mode:'search',
-      };
-      navigateToSection('recipes');
-    }
     function surpriseMe() {
       const list = filteredRecipes();
-      if (!list.length) { doSearch(); return; }
       const pick = list[Math.floor(Math.random() * list.length)];
-      recipeResults = {title:'Вот идея!', list:[pick], mode:'ideas'};
+      recipeResults = {title:'Вот идея!', list:pick ? [pick] : [], mode:'ideas'};
       navigateToSection('recipes');
     }
     function toggleFavorite(button) {
@@ -1277,7 +1614,6 @@
       };
       const [artKey, art] = styles[data.category] || styles['УЖИН'];
       return {
-        id: 'generated-' + Date.now(),
         source: data.provider === 'openrouter' ? 'openrouter' : 'gemini',
         title: data.title,
         category: data.category + ' · ' + data.time + ' МИНУТ',
@@ -1300,10 +1636,7 @@
       return `${Number.isInteger(rounded) ? rounded : rounded.toString().replace('.', ',')} ${unit}`;
     }
     function openRecipe(id) {
-      const selectedRecipe = typeof id === 'object' ? id : recipes.find(recipe => recipe.id === id);
-      if (!selectedRecipe) return;
-      if (!recipes.includes(selectedRecipe)) sessionRecipes.set(selectedRecipe.id, selectedRecipe);
-      navigateToSection(activeSection, selectedRecipe.id);
+      if (findRecipe(id)) navigateToSection(activeSection, id);
     }
     function leaveRecipe() {
       recipeDetails.hidden = true;
@@ -1316,13 +1649,14 @@
     function showRecipe(selectedRecipe) {
       resetDishIllustration();
       currentRecipe = {...selectedRecipe, ingredients:mergeRecipeIngredients(selectedRecipe.ingredients)};
-      currentServings = Number(document.getElementById('servingsSelect').value) || 2;
+      currentServings = historyEntryFor(selectedRecipe.id) ? selectedRecipe.servings : Number(document.getElementById('servingsSelect').value) || 2;
       resetStoreProducts();
       store.message = '';
       store.messageType = '';
       renderRecipePage();
       showDishIllustration(currentRecipe);
       if (store.connected && missingRecipeIngredients().length) searchStoreProducts();
+      else if (shopOwner && store.linked && !store.linkExpired) void connectStore();
     }
     function resetDishIllustration() {
       dishImageRequest?.abort();
@@ -1359,6 +1693,7 @@
     }
     function renderRecipeBase() {
       const scale = currentServings / currentRecipe.servings;
+      const request = historyEntryFor(currentRecipe.id)?.request;
       const shoppingItems = missingRecipeIngredients();
       const shoppingCopy = shoppingItems.length
         ? `Не хватает: ${shoppingItems.map(item => item.name.toLowerCase()).join(', ')}.`
@@ -1368,14 +1703,14 @@
         : currentRecipe.source === 'openrouter' ? 'Бесплатная модель OpenRouter'
           : currentRecipe.source === 'local' ? 'Встроенный рецепт' : 'Готовый рецепт приложения';
       recipeDetails.innerHTML = `
-        <button type="button" class="store-action recipe-back" data-recipe-back>${pixelIcon('arrow')} Назад</button>
         <article class="recipe-sheet">
-        <div class="recipe-cover" style="--art:${currentRecipe.art}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
+        <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
         <div class="recipe-body">
           <div class="card-category">${escapeHtml(currentRecipe.category)} · ${escapeHtml(currentRecipe.difficulty)}</div>
-          <div class="recipe-origin" data-origin="${currentRecipe.source || 'local'}">${recipeOrigin}</div>
+          <div class="recipe-origin" data-origin="${escapeHtml(currentRecipe.source || 'local')}">${recipeOrigin}</div>
           <h1 class="recipe-title" id="recipeTitle" tabindex="-1">${escapeHtml(currentRecipe.title)}</h1>
           <p class="recipe-description">${escapeHtml(currentRecipe.description)}</p>
+          ${request ? `<p class="recipe-request"><b>Исходный запрос</b> · ${escapeHtml(request.text)}</p>` : ''}
           <div class="servings-row"><span>Порции</span><span class="serving-control"><button data-serve="-1" aria-label="Меньше порций">${pixelIcon('minus')}</button><b>${currentServings}</b><button data-serve="1" aria-label="Больше порций">${pixelIcon('plus')}</button></span></div>
           <div class="recipe-columns"><section><h3>Ингредиенты</h3><ul class="ingredient-list">${currentRecipe.ingredients.map(item=>`<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatAmount(item.amount,item.unit,scale))}</span></li>`).join('')}</ul></section>
             <section><h3>Как приготовить</h3><ol class="steps">${currentRecipe.steps.map(step=>`<li>${escapeHtml(step)}</li>`).join('')}</ol></section></div>
@@ -1387,10 +1722,10 @@
         </div></article>`;
     }
 
-    function apiPost(path, body, signal) {
+    function apiPost(path, body, signal, token) {
       return fetch(path, {
         method: 'POST',
-        headers: {'Content-Type':'application/json', 'X-App-Token':API_TOKEN},
+        headers: {'Content-Type':'application/json', 'X-App-Token':API_TOKEN, ...(token ? {Authorization:'Bearer ' + token} : {})},
         body: JSON.stringify(body || {}),
         signal,
       }).then(async response => {
@@ -1402,6 +1737,79 @@
         }
         return result;
       });
+    }
+    async function storePost(path, body, signal, version = shopVersion) {
+      if (version !== shopVersion) throw new DOMException('Store account changed', 'AbortError');
+      const token = shopOwner ? await shopOwner.getToken() : null;
+      if (version !== shopVersion) throw new DOMException('Store account changed', 'AbortError');
+      const response = await apiPost(path, body, signal, token);
+      if (version !== shopVersion) throw new DOMException('Store account changed', 'AbortError');
+      return response;
+    }
+    function setStoreOwner(uid, getToken) {
+      if (!storeLinkAvailable || (shopOwner?.uid ?? null) === uid) return;
+      shopOwner = uid ? {uid, getToken} : null;
+      shopVersion++;
+      clearStoreView();
+      Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', linkBusy:false, linkMessage:'', linkError:false});
+      renderAccountStore();
+      renderStorePanel();
+      if (shopOwner) void loadStoreLink();
+    }
+    function clearStoreView() {
+      resetStoreProducts();
+      Object.assign(store, {connected:false, addresses:[], addressId:'', loginStep:'phone', phone:'', message:'', messageType:'', adding:false, cart:null, cartLoading:false});
+    }
+    async function loadStoreLink() {
+      if (!shopOwner || store.linkBusy) return;
+      const version = shopVersion;
+      store.linkBusy = true;
+      store.linkMessage = 'Проверяю привязку магазина…';
+      store.linkError = false;
+      renderAccountStore();
+      try {
+        const result = await storePost('/api/store/link/status');
+        store.linked = result.linked;
+        store.linkExpired = result.expired;
+        store.phoneSuffix = result.phoneSuffix;
+        store.linkMessage = '';
+        if (currentRecipe && store.linked && !store.linkExpired) void connectStore();
+      } catch (error) {
+        if (version !== shopVersion) return;
+        store.linkMessage = error.message;
+        store.linkError = true;
+      } finally {
+        if (version === shopVersion) {
+          store.linkBusy = false;
+          renderAccountStore();
+          renderStorePanel();
+        }
+      }
+    }
+    async function removeStoreLink() {
+      if (!shopOwner || store.linkBusy) return;
+      const version = ++shopVersion;
+      resetStoreProducts();
+      store.adding = store.cartLoading = false;
+      store.linkBusy = true;
+      store.linkMessage = 'Отключаю привязку…';
+      store.linkError = false;
+      renderAccountStore();
+      try {
+        await storePost('/api/store/link/remove');
+        clearStoreView();
+        Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', linkMessage:'Магазин отключён от аккаунта.'});
+      } catch (error) {
+        if (version !== shopVersion) return;
+        store.linkMessage = error.message;
+        store.linkError = true;
+      } finally {
+        if (version === shopVersion) {
+          store.linkBusy = false;
+          renderAccountStore();
+          renderStorePanel();
+        }
+      }
     }
     function storeMoney(value) {
       const amount = Number(value);
@@ -1423,8 +1831,9 @@
       renderStorePanel();
     }
     function missingRecipeIngredients() {
-      const pantry = new Set(ingredientKeys.map(item => item.key));
       if (!currentRecipe) return [];
+      const request = historyEntryFor(currentRecipe.id)?.request;
+      const pantry = new Set(request?.kind === 'pantry' ? request.pantry.map(canonicalize) : ingredientKeys.map(item => item.key));
       const seen = new Set();
       return currentRecipe.ingredients.filter(item => {
         if (pantry.has(item.key)) return false;
@@ -1434,6 +1843,39 @@
         return true;
       });
     }
+    function storeLoginMarkup() {
+      if (store.loginStep === 'code') {
+        const button = shopOwner ? 'Подтвердить и привязать' : 'Подтвердить';
+        return '<form class="store-auth" id="storeCodeForm"><p class="store-auth-title">Введи код из SMS</p><p class="store-auth-note">Код отправлен на ' + escapeHtml(store.phone) + '.</p><div class="store-form"><input name="code" aria-label="Код из SMS" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,8}" maxlength="8" placeholder="Код из SMS" required><button class="store-action primary-small" type="submit">' + button + '</button><button class="store-action" type="button" data-store-login-back>Изменить номер</button></div></form>';
+      }
+      const note = shopOwner ? 'После подтверждения SouPasta сохранит вход в магазин для этого аккаунта. На другом устройстве появится твоя корзина Yerevan City.'
+        : 'Номер нужен для запроса SMS-кода в Yerevan City.';
+      return '<form class="store-auth" id="storePhoneForm"><p class="store-auth-title">Войди в свой аккаунт магазина</p><p class="store-auth-note">' + note + '</p><div class="store-form"><input name="phone" aria-label="Номер телефона Yerevan City" type="tel" inputmode="tel" autocomplete="tel" placeholder="+374XXXXXXXX" value="' + escapeHtml(store.phone) + '" required><button class="store-action primary-small" type="submit">Запросить код</button></div></form>';
+    }
+    function renderAccountStore() {
+      const section = document.getElementById('accountStoreSection');
+      const panel = document.getElementById('accountStorePanel');
+      section.hidden = !shopOwner;
+      if (!shopOwner) {
+        panel.replaceChildren();
+        return;
+      }
+      let html = '';
+      if (store.linked) {
+        const number = store.phoneSuffix ? ' · •••• ' + escapeHtml(store.phoneSuffix) : '';
+        html += '<p>' + (store.linkExpired ? 'Сессия магазина завершилась' : 'Магазин привязан') + number + '</p>';
+      }
+      if (!store.linkBusy && (!store.linked || store.linkExpired)) html += storeLoginMarkup();
+      if (!store.linkBusy && (store.linked || store.linkError)) {
+        html += '<div class="account-buttons"><button class="store-action" type="button" data-store-link-remove>Отключить магазин</button>';
+        if (store.linkError) html += '<button class="store-action" type="button" data-store-link-retry>Обновить состояние</button>';
+        html += '</div>';
+      }
+      if (store.linkMessage) {
+        html += '<p class="store-message' + (store.linkError ? ' error' : '') + '" role="status">' + escapeHtml(store.linkMessage) + '</p>';
+      }
+      panel.innerHTML = html;
+    }
     function renderStorePanel() {
       const box = recipeDetails.querySelector('.shopping-box');
       if (!box) return;
@@ -1442,14 +1884,14 @@
       let html = '<div><span class="shopping-eyebrow">Yerevan City · товары к рецепту</span><h3>Собери корзину</h3><p class="shopping-copy">';
       html += missing.length ? 'Выбери подходящий вариант для каждого продукта и добавь отмеченное в корзину магазина.' : 'Все ингредиенты рецепта уже есть в твоём списке продуктов.';
       html += '</p></div><div class="store-connection"><span class="store-status" data-connected="' + (store.connected ? 'true' : 'false') + '">' + status + '</span>';
-      if (!store.connected) html += '<button class="store-action primary-small" type="button" data-store-connect>Подключить магазин</button>';
+      if (!store.connected) {
+        html += shopOwner && (!store.linked || store.linkExpired)
+          ? '<button class="store-action primary-small" type="button" data-store-manage>Настроить Yerevan City в аккаунте</button>'
+          : '<button class="store-action primary-small" type="button" data-store-connect>Подключить магазин</button>';
+      }
       html += '</div>';
       if (!store.connected) {
-        if (store.loginStep === 'code') {
-          html += '<form class="store-auth" id="storeCodeForm"><p class="store-auth-title">Введи код из SMS</p><p class="store-auth-note">Код отправлен на ' + escapeHtml(store.phone) + '. Его проверяет Yerevan City.</p><div class="store-form"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,8}" maxlength="8" placeholder="Код из SMS" required><button class="store-action primary-small" type="submit">Подтвердить</button><button class="store-action" type="button" data-store-login-back>Изменить номер</button></div></form>';
-        } else {
-          html += '<form class="store-auth" id="storePhoneForm"><p class="store-auth-title">Войди в свой аккаунт магазина</p><p class="store-auth-note">У каждого посетителя отдельный вход и своя корзина Yerevan City. Номер нужен только для запроса SMS-кода.</p><div class="store-form"><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+374XXXXXXXX" value="' + escapeHtml(store.phone) + '" required><button class="store-action primary-small" type="submit">Запросить код</button></div></form>';
-        }
+        if (!shopOwner) html += storeLoginMarkup();
       } else {
         const addresses = store.addresses.map(address => '<option value="' + escapeHtml(address.id) + '" ' + (String(address.id) === String(store.addressId) ? 'selected' : '') + '>' + escapeHtml(storeAddressLabel(address)) + '</option>').join('');
         html += '<div class="store-connected"><div class="store-address-row"><label>Адрес для проверки наличия<select class="store-address-select" data-store-address>' + addresses + '</select></label><button class="store-action" type="button" data-store-refresh-cart ' + (!store.addressId ? 'disabled' : '') + '>Показать корзину</button></div>';
@@ -1608,8 +2050,9 @@
       return html + '</section>';
     }
     async function connectStore() {
+      const version = shopVersion;
       try {
-        const result = await apiPost('/api/session/check');
+        const result = await storePost('/api/session/check');
         store.addresses = Array.isArray(result.addresses) ? result.addresses : [];
         store.connected = true;
         const preferred = store.addresses.find(address => address.isDefault) || store.addresses[0];
@@ -1620,21 +2063,27 @@
         renderStorePanel();
         if (store.addressId && currentRecipe && missingRecipeIngredients().length) await searchStoreProducts();
       } catch (error) {
+        if (version !== shopVersion) return;
         store.connected = false;
         store.cart = null;
+        if (shopOwner && store.linked && error.status === 401) {
+          store.linkExpired = true;
+          renderAccountStore();
+        }
         store.message = error.status === 401 ? 'Для поиска и корзины нужно войти в Yerevan City.' : error.message;
         store.messageType = 'error';
         renderStorePanel();
       }
     }
     async function refreshCart(render = true) {
+      const version = shopVersion;
       const addressId = store.addressId;
       const recipe = currentRecipe;
       if (!addressId) return;
       store.cartLoading = true;
       if (render) renderStorePanel();
       try {
-        const cart = await apiPost('/api/cart/get', {addressId});
+        const cart = await storePost('/api/cart/get', {addressId});
         if (store.addressId !== addressId) return;
         store.cart = cart;
         if (currentRecipe !== recipe) return;
@@ -1643,13 +2092,15 @@
           : 'Корзина обновлена. Сумма зависит от наличия по адресу.';
         store.messageType = 'success';
       } catch (error) {
-        if (currentRecipe === recipe && store.addressId === addressId) {
+        if (version === shopVersion && currentRecipe === recipe && store.addressId === addressId) {
           store.message = error.message;
           store.messageType = 'error';
         }
       } finally {
-        store.cartLoading = false;
-        renderStorePanel();
+        if (version === shopVersion) {
+          store.cartLoading = false;
+          renderStorePanel();
+        }
       }
     }
     async function fetchStoreProductOptions(item, scale, signal) {
@@ -1661,7 +2112,7 @@
       for (const query of criteria.queries) {
         for (let page = 1; page <= 2 && !signal.aborted; page += 1) {
           try {
-            const result = await apiPost('/api/products/search', {query, page}, signal);
+            const result = await storePost('/api/products/search', {query, page}, signal);
             for (const product of Array.isArray(result.products) ? result.products : []) {
               if (product?.id != null) candidates.set(String(product.id), product);
             }
@@ -1699,6 +2150,7 @@
       renderStorePanel();
     }
     async function addSelectedToCart() {
+      const version = shopVersion;
       const addressId = store.addressId;
       const recipe = currentRecipe;
       const selections = Object.values(store.selections);
@@ -1715,9 +2167,10 @@
         if (product.isKilogram) payload.grams = Number(selection.quantity);
         else payload.count = Number(selection.quantity);
         try {
-          await apiPost('/api/cart/add', payload);
+          await storePost('/api/cart/add', payload, undefined, version);
           added++;
         } catch (error) {
+          if (version !== shopVersion) return;
           issues.push(error.message);
         }
       }
@@ -1732,11 +2185,13 @@
       await refreshCart(false);
     }
     async function removeStoreCartItem(productId) {
+      const version = shopVersion;
       try {
-        store.cart = await apiPost('/api/cart/remove', {productId:Number(productId),addressId:store.addressId});
+        store.cart = await storePost('/api/cart/remove', {productId:Number(productId),addressId:store.addressId});
         store.message = 'Товар удалён из корзины.';
         store.messageType = 'success';
       } catch (error) {
+        if (version !== shopVersion) return;
         store.message = error.message;
         store.messageType = 'error';
       }
@@ -1749,57 +2204,120 @@
     function showPreparedRecipe(recipe) {
       preparedRecipe = recipe;
       openPreparedRecipe.hidden = false;
-      if (activeSection === 'home' && !currentRecipe) openRecipe(recipe);
+      if (activeSection === 'home' && !currentRecipe) openRecipe(recipe.id);
+    }
+    function setGenerationBusy(form, button, busy) {
+      if (busy) form.setAttribute('aria-busy', 'true');
+      else form.removeAttribute('aria-busy');
+      button.disabled = busy;
+      dishCooking.hidden = !dishPromptForm.hasAttribute('aria-busy') && !pantryForm.hasAttribute('aria-busy');
+    }
+    function showPantryStatus(message, error = false) {
+      pantryStatus.textContent = message;
+      pantryStatus.classList.toggle('error', error);
+    }
+    async function generateFromPantry(event) {
+      event.preventDefault();
+      const button = document.getElementById('findButton');
+      if (button.disabled) return;
+      if (ingredientInput.value.trim()) addIngredient(ingredientInput.value);
+      const pantry = ingredientKeys.map(item => item.name);
+      if (!pantry.length) {
+        showPantryStatus('Добавь хотя бы один продукт.', true);
+        ingredientInput.focus();
+        return;
+      }
+      if (pantry.length > 20 || pantry.some(name => name.length > 80)) {
+        showPantryStatus('Можно указать до 20 продуктов с названиями до 80 символов.', true);
+        ingredientInput.focus();
+        return;
+      }
+      const time = Number(document.getElementById('timeSelect').value);
+      const servings = Number(document.getElementById('servingsSelect').value) || 2;
+      const request = {kind:'pantry', text:pantry.join(', '), pantry};
+      const owner = recipeHistory.owner;
+      pantryResults.hidden = true;
+      setGenerationBusy(pantryForm, button, true);
+      showPantryStatus('Придумываю блюда из твоих продуктов…');
+      try {
+        const data = await apiPost('/api/recipes/from-pantry', {pantry, servings, diets:activeDiets(), maxTime:time === 99 ? null : time});
+        if (!data.recipes.length) {
+          if (recipeHistory.owner === owner) showPantryStatus('Подходящие блюда не нашлись. Добавь продукты или измени ограничения.');
+          return;
+        }
+        const variants = data.recipes.map(recipe => recipeFromAI({...recipe, provider:data.provider}));
+        const list = rememberRecipes(request, variants, owner);
+        if (recipeHistory.owner !== owner) return;
+        pantryRecipeGrid.innerHTML = recipeCards(list);
+        document.getElementById('pantryResultsQuery').textContent = request.text;
+        pantryResults.hidden = false;
+        showPantryStatus('');
+        if (activeSection === 'home' && !currentRecipe && pantryForm.closest('details').open) {
+          const heading = document.getElementById('pantryResultsTitle');
+          heading.focus({preventScroll:true});
+          heading.scrollIntoView({block:'start'});
+        }
+      } catch (error) {
+        if (recipeHistory.owner === owner) showPantryStatus(error.message, true);
+      } finally {
+        setGenerationBusy(pantryForm, button, false);
+      }
     }
 
     ingredientInput.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addIngredient(ingredientInput.value); }
+      if (event.isComposing) return;
+      if ((event.key === 'Enter' && ingredientInput.value.trim()) || event.key === ',') { event.preventDefault(); addIngredient(ingredientInput.value); }
       if (event.key === 'Backspace' && !ingredientInput.value && ingredientKeys.length) removeIngredient(ingredientKeys.length - 1);
     });
     ingredientInput.addEventListener('blur', () => { if (ingredientInput.value.trim()) addIngredient(ingredientInput.value); });
     ingredientBox.addEventListener('click', event => { const button = event.target.closest('[data-remove]'); if (button) removeIngredient(Number(button.dataset.remove)); });
     document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => addIngredient(button.dataset.ingredient)));
-    document.getElementById('findButton').addEventListener('click', doSearch);
+    pantryForm.addEventListener('submit', generateFromPantry);
     dishPromptForm.addEventListener('submit', async event => {
       event.preventDefault();
       const raw = dishPromptInput.value.trim();
       if (!raw) return;
       const submitButton = dishPromptForm.querySelector('button[type="submit"]');
       if (submitButton.disabled) return;
-      const submitLabel = submitButton.querySelector('[data-submit-label]');
       const diets = activeDiets();
-      submitButton.disabled = true;
-      submitLabel.textContent = 'Нейросеть готовит…';
+      const pantry = ingredientKeys.map(item => item.name);
+      const request = {kind:'dish', text:raw, pantry};
+      const owner = recipeHistory.owner;
+      setGenerationBusy(dishPromptForm, submitButton, true);
       dishPromptMessage.classList.remove('error');
-      dishPromptMessage.textContent = 'Составляю рецепт…';
+      dishPromptMessage.textContent = 'Готовлю рецепт…';
       try {
         const data = await apiPost('/api/recipes/generate', {
           dish: raw,
           servings: Number(document.getElementById('servingsSelect').value) || 2,
-          pantry: ingredientKeys.map(item => item.name),
+          pantry,
           diets
         });
+        const [recipe] = rememberRecipes(request, [recipeFromAI(data)], owner);
+        if (recipeHistory.owner !== owner) return;
         dishPromptMessage.textContent = data.provider === 'openrouter'
           ? 'Бесплатная модель OpenRouter составила рецепт. Теперь можно подобрать товары для корзины.'
           : 'Gemini составил рецепт. Теперь можно подобрать товары для корзины.';
-        showPreparedRecipe(recipeFromAI(data));
+        showPreparedRecipe(recipe);
       } catch (error) {
         const fallback = generateRecipeFromDish(raw);
         const fallbackMatchesDiets = fallback && diets.every(diet => fallback[diet] === true);
         if (fallbackMatchesDiets) {
+          const [recipe] = rememberRecipes(request, [{...fallback, source:'local'}], owner);
+          if (recipeHistory.owner !== owner) return;
           dishPromptMessage.textContent = `Нейросеть не ответила: ${error.message} Показал встроенный рецепт; его продукты можно подобрать в магазине.`;
-          showPreparedRecipe(fallback);
-        } else {
+          showPreparedRecipe(recipe);
+        } else if (recipeHistory.owner === owner) {
           dishPromptMessage.textContent = error.message;
           dishPromptMessage.classList.add('error');
         }
       } finally {
-        submitButton.disabled = false;
-        submitLabel.textContent = 'Собрать рецепт';
+        setGenerationBusy(dishPromptForm, submitButton, false);
       }
     });
-    openPreparedRecipe.addEventListener('click', () => { if (preparedRecipe) openRecipe(preparedRecipe); });
+    openPreparedRecipe.addEventListener('click', () => { if (preparedRecipe) openRecipe(preparedRecipe.id); });
     dishPromptInput.addEventListener('input', () => {
+      if (dishPromptForm.hasAttribute('aria-busy')) return;
       dishPromptMessage.textContent = '';
       dishPromptMessage.classList.remove('error');
     });
@@ -1816,17 +2334,31 @@
       recipeResults = null;
       navigateToSection('recipes');
     });
-    recipeGrid.addEventListener('click', event => {
-      const favorite = event.target.closest('[data-favorite]');
-      const open = event.target.closest('[data-open]');
-      if (favorite) toggleFavorite(favorite);
-      if (open) openRecipe(open.dataset.open);
+    for (const grid of [recipeGrid, pantryRecipeGrid]) {
+      grid.addEventListener('click', event => {
+        const favorite = event.target.closest('[data-favorite]');
+        const open = event.target.closest('[data-open]');
+        if (favorite) toggleFavorite(favorite);
+        if (open) openRecipe(open.dataset.open);
+      });
+    }
+    recipeBack.addEventListener('click', backFromRecipe);
+    function resetStoreLogin() {
+      if (store.linkBusy) return;
+      store.loginStep = 'phone';
+      store.message = '';
+      store.messageType = '';
+      store.linkMessage = '';
+      store.linkError = false;
+      renderAccountStore();
+      renderStorePanel();
+    }
+    document.getElementById('accountStorePanel').addEventListener('click', event => {
+      if (event.target.closest('[data-store-link-remove]')) void removeStoreLink();
+      if (event.target.closest('[data-store-link-retry]')) void loadStoreLink();
+      if (event.target.closest('[data-store-login-back]')) resetStoreLogin();
     });
     recipeDetails.addEventListener('click', event => {
-      if (event.target.closest('[data-recipe-back]')) {
-        backFromRecipe();
-        return;
-      }
       const serve = event.target.closest('[data-serve]');
       if (serve) {
         currentServings = Math.max(1, Math.min(12, currentServings + Number(serve.dataset.serve)));
@@ -1837,7 +2369,8 @@
         recipeDetails.querySelector('[data-serve="' + serve.dataset.serve + '"]')?.focus({preventScroll:true});
       }
       if (event.target.closest('[data-store-connect]')) connectStore();
-      if (event.target.closest('[data-store-login-back]')) { store.loginStep = 'phone'; store.message = ''; store.messageType = ''; renderStorePanel(); }
+      if (event.target.closest('[data-store-manage]')) document.getElementById('accountButton').click();
+      if (event.target.closest('[data-store-login-back]')) resetStoreLogin();
       if (event.target.closest('[data-store-search]')) searchStoreProducts();
       if (event.target.closest('[data-store-add]')) addSelectedToCart();
       if (event.target.closest('[data-store-refresh-cart]')) refreshCart();
@@ -1877,40 +2410,59 @@
         if (selection && String(selection.product.id) === id) selection.quantity = quantity;
       }
     });
-    recipeDetails.addEventListener('submit', async event => {
-      if (event.target.id === 'storePhoneForm') {
-        event.preventDefault();
-        const phone = String(new FormData(event.target).get('phone') || '').trim();
-        try {
-          await apiPost('/api/login/request', {phone});
-          store.phone = phone;
+    async function submitStoreLogin(event) {
+      const sendCode = event.target.id === 'storePhoneForm';
+      if (!sendCode && event.target.id !== 'storeCodeForm') return;
+      event.preventDefault();
+      if (store.linkBusy) return;
+      const data = new FormData(event.target);
+      const version = shopVersion;
+      const phone = sendCode ? String(data.get('phone') || '').trim() : store.phone;
+      const code = String(data.get('code') || '').trim();
+      store.phone = phone;
+      store.linkBusy = true;
+      if (shopOwner) {
+        store.linkMessage = sendCode ? 'Запрашиваю SMS…' : 'Привязываю магазин…';
+        store.linkError = false;
+        renderAccountStore();
+      }
+      try {
+        if (sendCode) {
+          await storePost('/api/login/request', {phone});
           store.loginStep = 'code';
-          store.message = 'SMS-код запрошен. Введи его в поле ниже.';
+          store.linkMessage = store.message = 'SMS-код запрошен. Введи его в поле ниже.';
           store.messageType = 'success';
-        } catch (error) {
-          store.message = error.message;
+        } else {
+          const result = await storePost('/api/login/confirm', {phone, code});
+          store.loginStep = 'phone';
+          store.phone = '';
+          if (result.linked) {
+            Object.assign(store, {linked:true, linkExpired:false, phoneSuffix:phone.slice(-4), linkMessage:'Вход сохранён в аккаунте SouPasta.'});
+          }
+          store.messageType = 'success';
+          if (currentRecipe) await connectStore();
+        }
+      } catch (error) {
+        if (version === shopVersion) {
+          store.linkMessage = store.message = error.message;
+          store.linkError = true;
           store.messageType = 'error';
         }
-        renderStorePanel();
-      }
-      if (event.target.id === 'storeCodeForm') {
-        event.preventDefault();
-        const code = String(new FormData(event.target).get('code') || '').trim();
-        try {
-          await apiPost('/api/login/confirm', {phone:store.phone,code});
-          store.loginStep = 'phone';
-          store.message = 'Вход выполнен. Загружаю адреса магазина…';
-          store.messageType = 'success';
-          await connectStore();
-        } catch (error) {
-          store.message = error.message;
-          store.messageType = 'error';
+      } finally {
+        if (version === shopVersion) {
+          store.linkBusy = false;
+          renderAccountStore();
           renderStorePanel();
         }
       }
-    });
+    }
+    recipeDetails.addEventListener('submit', submitStoreLogin);
+    document.getElementById('accountStorePanel').addEventListener('submit', submitStoreLogin);
     updateSavedCount();
     renderLocation();
+    if (firebaseConfig) void connectRecipeAccount(firebaseConfig, recipeHistory, refreshHistory, setStoreOwner).catch(() => {
+      document.getElementById('accountMessage').textContent = 'Не удалось подключить вход. Обнови страницу и попробуй снова.';
+    });
   </script>
 </body>
 </html>

@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+    match /users/{uid}/recipeHistory/{entryId} {
+      allow get, list: if verifiedOwner(uid);
+      allow create: if verifiedOwner(uid) && entryId.matches('^[a-z0-9-]{1,80}$')
+        && request.resource.data.keys().hasOnly(['payload'])
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 180000;
+      allow update: if verifiedOwner(uid) && request.resource.data == resource.data;
+    }
+    match /users/{uid}/storeConnections/yerevan-city {
+      allow get, delete: if verifiedOwner(uid);
+      allow create, update: if verifiedOwner(uid)
+        && request.resource.data.keys().hasOnly(['ciphertext'])
+        && request.resource.data.ciphertext is string
+        && request.resource.data.ciphertext.size() <= 24003
+        && request.resource.data.ciphertext.matches('^v1\\.[A-Za-z0-9_-]+$');
+    }
+  }
+}
