@@ -161,6 +161,7 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
   const email = form.elements.email;
   const password = form.elements.password;
   const title = document.getElementById('accountTitle');
+  const flowNote = document.getElementById('accountFlowNote');
   const submit = document.getElementById('accountSubmit');
   const swap = document.getElementById('accountSwap');
   const reset = document.getElementById('accountReset');
@@ -205,9 +206,16 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
 
   function renderAccount() {
     const user = updateUser;
+    flowNote.textContent = !user
+      ? 'Сначала войди или создай аккаунт SouPasta. После подтверждения почты подключи Yerevan City здесь.'
+      : user.emailVerified
+        ? 'Аккаунт SouPasta активен. Подключи Yerevan City ниже, чтобы сохранять вход в магазин и корзину.'
+        : 'Подтверди почту SouPasta по ссылке в письме. После этого здесь появится подключение Yerevan City.';
     form.hidden = Boolean(user);
     summary.hidden = !user;
-    button.textContent = user ? 'Аккаунт' : 'Войти';
+    const buttonLabel = user ? 'Аккаунт' : 'Войти';
+    button.setAttribute('aria-label', buttonLabel);
+    button.title = buttonLabel;
     title.textContent = user ? 'Аккаунт SouPasta'
       : {login:'Войти', register:'Создать аккаунт', reset:'Восстановить пароль'}[mode];
     address.textContent = user?.email || '';

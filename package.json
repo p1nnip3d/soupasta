@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.mjs"
+    "start": "node --env-file-if-exists=/etc/secrets/soupasta.env --env-file-if-exists=.env server.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2"
