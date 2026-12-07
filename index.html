@@ -2365,7 +2365,7 @@
       };
       const [artKey, art] = styles[data.category] || styles['УЖИН'];
       return {
-        source: data.provider === 'openrouter' ? 'openrouter' : 'gemini',
+        source: data.provider,
         vibe: data.vibe || null,
         title: data.title,
         category: data.category + ' · ' + data.time + ' МИНУТ',
@@ -2451,10 +2451,15 @@
       const shoppingCopy = shoppingItems.length
         ? `Не хватает: ${shoppingItems.map(item => item.name.toLowerCase()).join(', ')}.`
         : 'Все продукты из этого рецепта есть в твоём списке.';
-      const recipeOrigin = currentRecipe.source === 'gemini'
-        ? 'Создан Gemini'
-        : currentRecipe.source === 'openrouter' ? 'Бесплатная модель OpenRouter'
-          : currentRecipe.source === 'local' ? 'Встроенный рецепт' : 'Готовый рецепт приложения';
+      const originLabels = {
+        gemini: 'Создан Gemini',
+        openrouter: 'Бесплатная модель OpenRouter',
+        groq: 'Создан через Groq',
+        rusapix: 'Создан через RusAPIX',
+        local: 'Встроенный рецепт',
+      };
+      const recipeOrigin = Object.hasOwn(originLabels, currentRecipe.source)
+        ? originLabels[currentRecipe.source] : 'Готовый рецепт приложения';
       recipeDetails.innerHTML = `
         <article class="recipe-sheet">
         <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
@@ -3191,13 +3196,13 @@
         if (error.name === 'TimeoutError') {
           if (recipeHistory.owner === owner) updateDishPromptFeedback('error', 'Ответ не получен', 'Прошла минута. Попробуй ещё раз.', error.message);
         } else {
-          const isRateLimited = error.status === 429 || error.code === 'openrouter_model_busy';
+          const showProviderMessage = error.status === 402 || error.status === 429 || error.code === 'openrouter_model_busy';
           const fallback = generateRecipeFromDish(raw);
           const fallbackMatchesDiets = fallback && diets.every(diet => fallback[diet] === true);
           if (fallbackMatchesDiets) {
             const [recipe] = rememberRecipes(request, [{...fallback, source:'local'}], owner);
             if (recipeHistory.owner !== owner) return;
-            if (isRateLimited) {
+            if (showProviderMessage) {
               updateDishPromptFeedback('fallback', 'Есть встроенный рецепт', error.message, '', true);
             } else {
               updateDishPromptFeedback('fallback', 'Нашёлся домашний вариант', 'ИИ пока не ответил, поэтому я показал встроенный рецепт. Его продукты тоже можно подобрать в магазине.', error.message, true);
@@ -3205,8 +3210,8 @@
             showPreparedRecipe(recipe);
           } else if (recipeHistory.owner === owner) {
             updateDishPromptFeedback('error', 'Не получилось собрать рецепт',
-              isRateLimited ? error.message : 'Сейчас нейросеть не смогла ответить. Попробуй ещё раз чуть позже.',
-              isRateLimited ? '' : error.message);
+              showProviderMessage ? error.message : 'Сейчас нейросеть не смогла ответить. Попробуй ещё раз чуть позже.',
+              showProviderMessage ? '' : error.message);
           }
         }
       } finally {

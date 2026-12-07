@@ -37,6 +37,7 @@ const maxBodyBytes = 24 * 1024;
 const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const openRouterModel = process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3.5-super-vl:free';
 const groqModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
+const rusapixModel = process.env.RUSAPIX_MODEL?.trim() || 'deepseek/deepseek-v4.1-flash';
 const sessionCookieName = 'soupasta_session';
 const sessionIdleMs = 12 * 60 * 60 * 1000;
 const maxMcpSessions = Math.max(1, Number(process.env.MAX_MCP_SESSIONS) || 4);
@@ -843,6 +844,51 @@ async function generateGroqRecipe(prepared, apiKey) {
   return { ...generated, model: result.model || groqModel };
 }
 
+async function generateRusapixRecipe(prepared, apiKey) {
+  const schema = prepared.fromPantry ? pantryRecipesJsonSchema : recipeJsonSchema;
+  let response;
+  let result;
+  try {
+    response = await fetch('https://rusapix.ru/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: rusapixModel,
+        max_tokens: prepared.fromPantry ? 4096 : 2048,
+        messages: [{ role: 'user', content: `${prepared.prompt}\nСхема JSON: ${JSON.stringify(schema)}\nВерни только объект JSON, без Markdown.` }],
+      }),
+      redirect: 'error',
+      signal: prepared.signal,
+    });
+    result = await response.json();
+  } catch (error) {
+    if (prepared.signal.aborted || error.name === 'TimeoutError' || error.name === 'AbortError') {
+      throw new HttpError(504, 'RusAPIX не успел вернуть рецепт за минуту.');
+    }
+    if (!response || response.ok) throw new HttpError(502, 'Не удалось получить ответ RusAPIX. Попробуй позже.');
+  }
+
+  if (!response.ok || result?.error) {
+    const status = response.status;
+    const code = result?.error?.code;
+    console.warn('RusAPIX: запрос отклонён, HTTP', status);
+    if (status === 401 || code === 'invalid_api_key') throw new HttpError(502, 'RusAPIX отклонил API-ключ. Проверь RUSAPIX_API_KEY.');
+    if (status === 402 || code === 'insufficient_quota' || code === 'insufficient_balance') {
+      throw new HttpError(402, 'RusAPIX не смог оплатить запрос из пакета. Проверь баланс ключа.');
+    }
+    if (status === 429) throw new HttpError(429, 'RusAPIX временно ограничил частоту запросов. Попробуй позже.');
+    if (status === 404 || code === 'model_not_found') throw new HttpError(502, 'RusAPIX не нашёл модель. Проверь RUSAPIX_MODEL.');
+    throw new HttpError(502, 'RusAPIX отклонил запрос. Проверь доступность модели в кабинете RusAPIX.');
+  }
+
+  const choice = result?.choices?.[0];
+  if (choice?.finish_reason === 'length') throw new HttpError(502, 'RusAPIX не успел дописать рецепт в пределах лимита токенов.');
+  const content = choice?.message?.content;
+  const text = typeof content === 'string' ? content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1') : '';
+  const generated = parseRecipe(text, prepared, 'RusAPIX', 'rusapix');
+  return { ...generated, model: result.model || rusapixModel };
+}
+
 function recipeRelevanceScore(result, prepared) {
   const stopWords = new Set(['и', 'в', 'во', 'на', 'с', 'со', 'для', 'по', 'из', 'к', 'соус', 'рецепт', 'блюдо']);
   const tokens = (value) => String(value || '').toLocaleLowerCase('ru-RU').replaceAll('ё', 'е')
@@ -932,6 +978,9 @@ async function generateComparedRecipes(prepared, openRouterApiKey, geminiApiKey)
 async function generateRecipe(body, fromPantry = false) {
   const prepared = prepareRecipeRequest(body, fromPantry);
   prepared.signal = AbortSignal.timeout(60_000);
+  const rusapixApiKey = process.env.RUSAPIX_API_KEY?.trim();
+  if (rusapixApiKey) return generateRusapixRecipe(prepared, rusapixApiKey);
+  if (process.env.RUSAPIX_MODEL?.trim()) throw new HttpError(503, 'Добавь RUSAPIX_API_KEY для выбранной модели RusAPIX.');
   const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
   const openRouterApiKey = process.env.OPENROUTER_API_KEY?.trim();
   const groqApiKey = process.env.GROQ_API_KEY?.trim();
