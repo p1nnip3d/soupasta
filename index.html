@@ -27,33 +27,77 @@
     header { min-height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
     .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-family: var(--serif); font-size: 23px; letter-spacing: -.7px; }
     .brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 50%; background: var(--green); color: white; font-family: var(--sans); font-size: 18px; }
-    .header-right { display: flex; align-items: center; gap: 9px; }
-    .nav-link { padding: 10px 14px; border: 0; background: transparent; color: #545950; font-size: 13px; }
-    .saved-link { border: 1px solid var(--line); border-radius: 99px; padding: 10px 15px; background: rgba(255,255,255,.55); color: var(--ink); font-size: 13px; }
-    .saved-count { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 5px; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 11px; }
-
-    .intro { position: relative; padding: 66px 0 38px; overflow: hidden; }
-    .eyebrow { display: flex; align-items: center; gap: 9px; color: var(--green); font-size: 11px; font-weight: 700; letter-spacing: 1.65px; text-transform: uppercase; }
-    .eyebrow::before { content: ''; width: 22px; height: 1px; background: var(--green); }
-    h1 { max-width: 710px; margin: 18px 0 14px; font-family: var(--serif); font-weight: 400; font-size: clamp(42px, 6vw, 70px); line-height: .99; letter-spacing: -2.8px; }
-    h1 em { color: var(--green); font-weight: 400; }
-    .intro-copy { max-width: 500px; color: var(--muted); font-size: 15px; line-height: 1.7; }
-    .intro-art { position: absolute; right: 40px; top: 44px; display: grid; place-items: center; width: 190px; height: 190px; border-radius: 50%; background: #e8ede3; font-size: 91px; transform: rotate(-12deg); }
-    .intro-art::before, .intro-art::after { position: absolute; content: ''; border: 1px solid #d7dfd2; border-radius: 50%; }
-    .intro-art::before { inset: -13px; }
-    .intro-art::after { inset: 9px; border-style: dashed; }
-
-    .dish-maker { display: grid; grid-template-columns: minmax(220px,.8fr) minmax(0,1.2fr); align-items: center; gap: 20px; margin: 0 0 18px; padding: 18px 20px; border: 1px solid #dfe7de; border-radius: 14px; background: #f0f4ee; }
-    .dish-maker-kicker { display: block; margin-bottom: 5px; color: var(--green); font-size: 9px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
-    .dish-maker h2 { margin: 0 0 4px; font-family: var(--serif); font-size: 22px; font-weight: 400; }
-    .dish-maker-copy { margin: 0; color: #747a70; font-size: 11px; line-height: 1.5; }
-    .dish-maker-form { display: flex; gap: 8px; }
-    .dish-maker-input { min-width: 0; min-height: 44px; flex: 1; padding: 0 12px; border: 1px solid #d9dfd6; border-radius: 8px; outline: 0; background: white; color: var(--ink); font-size: 13px; }
-    .dish-maker-input:focus { border-color: #8ba28d; box-shadow: 0 0 0 3px rgba(49,91,67,.07); }
-    .dish-maker-submit { min-height: 44px; padding: 0 15px; border: 0; border-radius: 8px; background: var(--green); color: white; font-size: 12px; font-weight: 650; white-space: nowrap; }
-    .dish-maker-submit:hover { background: #274c37; }
-    .dish-maker-message { min-height: 14px; margin: 6px 0 0; color: #777e73; font-size: 10px; line-height: 1.4; }
-    .dish-maker-message.error { color: #a64e3c; }
+    .home-hero {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      min-height: min(56vh, 490px);
+      min-height: clamp(340px, 56svh, 490px);
+      max-width: 740px;
+      margin-inline: auto;
+      padding: clamp(34px, 6vw, 70px) 0 26px;
+      text-align: center;
+    }
+    .home-hero-mark { width: clamp(54px, 8vw, 82px); height: auto; margin-bottom: 18px; }
+    .home-hero h1 {
+      margin: 0 0 24px;
+      color: var(--ink);
+      font-size: clamp(36px, 6vw, 66px);
+      font-weight: 720;
+      line-height: 1.06;
+      letter-spacing: -.055em;
+      text-wrap: balance;
+    }
+    .home-hero h1 em { color: var(--green); font-family: var(--serif); font-weight: 500; }
+    .dish-maker-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      width: min(100%, 660px);
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid #ccd9ca;
+      border-radius: 19px;
+      background: #fff;
+      box-shadow: 0 8px 28px rgba(38, 55, 42, .06);
+    }
+    .dish-maker-form:focus-within { border-color: #8ba68c; }
+    .dish-maker-input {
+      width: 100%;
+      min-width: 0;
+      min-height: 52px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 16px;
+    }
+    .dish-maker-submit {
+      min-height: 52px;
+      padding: 0 19px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--green);
+      color: white;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .dish-maker-message { min-height: 18px; max-width: 660px; margin: 10px 0 0; color: #5f6b61; font-size: 13px; line-height: 1.45; }
+    .dish-maker-message.error { color: #9c4134; }
+    .pantry-options { max-width: 880px; margin: 0 auto clamp(32px, 6vw, 70px); }
+    .pantry-options summary {
+      width: fit-content;
+      margin: auto;
+      padding: 11px 16px;
+      border: 1px solid #dce6dc;
+      border-radius: 12px;
+      background: #edf3e9;
+      color: var(--green);
+      font-size: 14px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .pantry-options[open] .finder { margin-top: 14px; }
 
     .finder { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(280px, .85fr); gap: 0; overflow: hidden; border: 1px solid #e8e7df; border-radius: 18px; background: #fff; box-shadow: 0 16px 45px rgba(44,49,39,.045); }
     .finder-main { padding: 28px 30px 25px; }
@@ -87,8 +131,7 @@
 
     .results { padding: 49px 0 84px; }
     .results-top { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
-    .results-kicker { margin-bottom: 8px; color: #82867d; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
-    h2 { margin: 0; font-family: var(--serif); font-size: 34px; font-weight: 400; letter-spacing: -.8px; }
+    #resultsTitle { margin: 0; font-family: var(--serif); font-size: 34px; font-weight: 400; letter-spacing: -.8px; }
     .results-caption { max-width: 350px; color: #898d84; font-size: 12px; line-height: 1.5; text-align: right; }
     .recipe-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 17px; }
     .recipe-card { overflow: hidden; border: 1px solid #e8e7e0; border-radius: 14px; background: #fff; transition: transform .2s, box-shadow .2s; }
@@ -100,7 +143,6 @@
     .recipe-card:hover .recipe-pixel { transform: translateY(-2px) scale(1.05); }
     .match-badge { position: absolute; z-index: 2; top: 12px; left: 12px; padding: 6px 9px; border-radius: 99px; background: rgba(255,255,255,.89); color: var(--green); font-size: 10px; font-weight: 650; }
     .favorite { position: absolute; z-index: 2; top: 10px; right: 10px; display: grid; place-items: center; width: 33px; height: 33px; border: 0; border-radius: 50%; background: rgba(255,255,255,.88); color: #646960; font-size: 17px; }
-    .favorite.active { color: #d46d52; }
     .card-body { padding: 17px 17px 16px; }
     .card-category { margin-bottom: 7px; color: #8a8d85; font-size: 10px; letter-spacing: .85px; text-transform: uppercase; }
     .card-title { min-height: 48px; margin: 0 0 9px; font-family: var(--serif); font-size: 21px; font-weight: 400; line-height: 1.14; }
@@ -113,23 +155,20 @@
     .empty-state p { margin: 0; color: var(--muted); font-size: 13px; }
     footer { display: flex; justify-content: space-between; padding: 20px 0 28px; border-top: 1px solid var(--line); color: #969990; font-size: 11px; }
 
-    dialog { width: min(620px, calc(100% - 28px)); max-height: min(86vh, 820px); padding: 0; overflow: auto; border: 0; border-radius: 17px; background: var(--paper); color: var(--ink); box-shadow: 0 25px 90px rgba(0,0,0,.28); }
-    dialog::backdrop { background: rgba(28,34,28,.48); backdrop-filter: blur(3px); }
-    .modal-art { position: relative; display: grid; place-items: center; height: 190px; background: var(--art); }
-    .modal-art .recipe-pixel { width: 124px; height: 124px; }
-    .modal-close { position: absolute; top: 13px; right: 13px; z-index: 1; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); color: #383d36; font-size: 19px; }
-    .modal-content { padding: 25px 28px 30px; }
+    .recipe-cover { position: relative; display: grid; place-items: center; height: 190px; background: var(--art); }
+    .recipe-cover .recipe-pixel { width: 124px; height: 124px; }
+    .recipe-body { padding: 25px 28px 30px; }
     .recipe-origin { display: inline-flex; align-items: center; gap: 7px; margin: 1px 0 8px; padding: 6px 10px; border: 1px solid #d8e5d8; border-radius: 999px; background: #edf4ec; color: var(--green); font-size: 11px; font-weight: 650; }
     .recipe-origin::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ''; }
     .recipe-origin[data-origin="gemini"] { border-color: #d8dff0; background: #eef1f8; color: #4d5d8a; }
     .recipe-origin[data-origin="openrouter"] { border-color: #d6e5df; background: #edf5f1; color: #376c58; }
-    .modal-title { margin: 5px 0 12px; font-family: var(--serif); font-size: 34px; font-weight: 400; line-height: 1.08; }
-    .modal-description { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .recipe-title { margin: 5px 0 12px; font-family: var(--serif); font-size: 34px; font-weight: 400; line-height: 1.08; }
+    .recipe-description { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
     .servings-row { display: flex; align-items: center; justify-content: space-between; margin: 17px 0 13px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: #666b62; font-size: 12px; }
     .serving-control { display: flex; align-items: center; gap: 10px; }
     .serving-control button { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; background: white; color: var(--green); }
-    .modal-columns { display: grid; grid-template-columns: .85fr 1.15fr; gap: 25px; }
-    .modal-columns h3 { margin: 5px 0 12px; font-family: var(--serif); font-size: 20px; font-weight: 400; }
+    .recipe-columns { display: grid; grid-template-columns: .85fr 1.15fr; gap: 25px; }
+    .recipe-columns h3 { margin: 5px 0 12px; font-family: var(--serif); font-size: 20px; font-weight: 400; }
     .ingredient-list, .steps { margin: 0; padding: 0; color: #5f645b; font-size: 12px; line-height: 1.65; }
     .ingredient-list { list-style: none; }
     .ingredient-list li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #eeeee8; }
@@ -188,8 +227,6 @@
     .store-cart-total { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; padding-top: 9px; border-top: 1px solid #e7e9e3; color: #454a42; font-size: 11px; font-weight: 700; }
     .shopping-note { margin: 0; color: #8a9086; font-size: 10px; line-height: 1.45; }
     @media (max-width: 800px) {
-      .intro-art { right: 10px; width: 145px; height: 145px; font-size: 70px; opacity: .84; }
-      .dish-maker { grid-template-columns: 1fr; gap: 11px; }
       .finder { grid-template-columns: 1fr; }
       .finder-options { border-top: 1px solid var(--line); border-left: 0; }
       .recipe-grid { grid-template-columns: repeat(2, 1fr); }
@@ -198,13 +235,6 @@
       .page { width: min(100% - 30px, 440px); }
       header { min-height: 69px; }
       .brand { font-size: 20px; }
-      .nav-link { display: none; }
-      .saved-link { padding: 8px 10px; font-size: 11px; }
-      .intro { padding: 49px 0 28px; }
-      .intro-art { top: 19px; right: -22px; width: 100px; height: 100px; font-size: 48px; opacity: .36; }
-      .intro-art::before { inset: -7px; }
-      h1 { max-width: 390px; font-size: 48px; letter-spacing: -2px; }
-      .intro-copy { max-width: 330px; font-size: 13px; }
       .finder-main, .finder-options { padding: 21px 18px; }
       .field-hint { display: none; }
       .action-row { align-items: stretch; flex-direction: column; }
@@ -216,12 +246,9 @@
       .recipe-grid { grid-template-columns: 1fr; gap: 13px; }
       .card-art { height: 160px; }
       .card-title, .card-description { min-height: 0; }
-      .modal-content { padding: 21px 19px 24px; }
-      .modal-title { font-size: 29px; }
-      .modal-columns { grid-template-columns: 1fr; gap: 14px; }
-      .dish-maker { padding: 16px; }
-      .dish-maker-form { align-items: stretch; flex-direction: column; }
-      .dish-maker-submit { width: 100%; }
+      .recipe-body { padding: 21px 19px 24px; }
+      .recipe-title { font-size: 29px; }
+      .recipe-columns { grid-template-columns: 1fr; gap: 14px; }
       .store-product-grid { grid-template-columns: 1fr; }
       .store-product { grid-template-columns: 52px minmax(0,1fr); }
       .store-product-image { width: 52px; height: 52px; }
@@ -252,60 +279,6 @@
     header { min-height: 80px; border-color: #e4e9e3; }
     .brand { gap: 12px; font-family: var(--sans); font-size: 21px; font-weight: 700; letter-spacing: -.6px; }
     .brand-mark { width: 38px; height: 38px; border-radius: 13px; font-size: 19px; font-weight: 700; }
-    .header-right { gap: 10px; }
-    .nav-link, .saved-link { min-height: 44px; font-size: 14px; }
-    .saved-link { padding-inline: 16px; border-color: #dfe6df; background: #fff; }
-
-    .intro {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 270px;
-      grid-template-rows: auto auto auto;
-      align-items: center;
-      column-gap: 48px;
-      min-height: 340px;
-      padding: 58px 0 46px;
-      overflow: visible;
-    }
-    .intro .eyebrow, .intro h1, .intro-copy { grid-column: 1; }
-    .eyebrow { gap: 10px; font-size: 12px; letter-spacing: 1.25px; }
-    .eyebrow::before { width: 18px; height: 2px; border-radius: 2px; }
-    h1 { max-width: 720px; margin: 14px 0 14px; font-family: var(--sans); font-size: clamp(46px, 6vw, 72px); font-weight: 720; line-height: 1.03; letter-spacing: -3.4px; }
-    h1 em { font-family: var(--serif); font-weight: 500; letter-spacing: -3px; }
-    .intro-copy { max-width: 570px; margin: 0; font-size: 18px; line-height: 1.55; }
-    .intro-art {
-      position: relative;
-      inset: auto;
-      grid-column: 2;
-      grid-row: 1 / 4;
-      justify-self: end;
-      display: grid;
-      place-items: center;
-      width: 228px;
-      height: 228px;
-      border: 1px solid #d9e3d8;
-      background: radial-gradient(circle at 34% 28%, #f8fcf4 0, #e8f0e7 70%);
-      font-size: 104px;
-      transform: rotate(-8deg);
-    }
-    .intro-art::before { inset: -12px; border-color: #dce5db; }
-    .intro-art::after { inset: 12px; border-color: #d4e0d3; }
-
-    .dish-maker {
-      grid-template-columns: minmax(250px, .85fr) minmax(0, 1.15fr);
-      gap: 30px;
-      margin-bottom: 20px;
-      padding: 28px 30px;
-      border-color: #dce8dc;
-      border-radius: 22px;
-      background: #eef4ed;
-    }
-    .dish-maker-kicker { margin-bottom: 8px; font-size: 11px; letter-spacing: 1px; }
-    .dish-maker h2 { margin-bottom: 8px; font-size: 27px; }
-    .dish-maker-copy { font-size: 14px; line-height: 1.55; }
-    .dish-maker-form { gap: 10px; }
-    .dish-maker-input { min-height: 54px; padding-inline: 16px; border-color: #d8e1d7; border-radius: 13px; font-size: 16px; }
-    .dish-maker-submit { min-height: 54px; padding-inline: 20px; border-radius: 13px; font-size: 14px; }
-    .dish-maker-message { min-height: 18px; margin-top: 8px; font-size: 12px; }
 
     .finder { border-color: #e0e7e0; border-radius: 24px; box-shadow: 0 12px 36px rgba(38,55,42,.05); }
     .finder-main { padding: 32px; }
@@ -329,8 +302,7 @@
 
     .results { padding: 56px 0 76px; }
     .results-top { margin-bottom: 23px; }
-    .results-kicker { margin-bottom: 9px; font-size: 11px; letter-spacing: 1.25px; }
-    h2 { font-size: 38px; letter-spacing: -1px; }
+    #resultsTitle { font-size: 38px; letter-spacing: -1px; }
     .results-caption { max-width: 390px; font-size: 14px; }
     .recipe-grid { gap: 18px; }
     .recipe-card { border-color: #e2e8e1; border-radius: 20px; box-shadow: 0 2px 8px rgba(38,55,42,.025); }
@@ -346,16 +318,15 @@
     .empty-state { padding: 50px 25px; border-radius: 20px; }
     footer { padding: 24px 0 32px; font-size: 13px; }
 
-    dialog { width: min(900px, calc(100% - 40px)); max-height: min(90dvh, 900px); border-radius: 24px; }
-    .modal-art { height: 220px; }
-    .modal-close { top: 14px; right: 14px; width: 44px; height: 44px; font-size: 21px; }
-    .modal-content { padding: 30px 34px 34px; }
-    .modal-title { font-size: 38px; letter-spacing: -.8px; }
-    .modal-description { font-size: 15px; }
+    .recipe-cover { height: 220px; }
+    .recipe-cover .recipe-pixel { width: 132px; height: 132px; }
+    .recipe-body { padding: 30px 34px 34px; }
+    .recipe-title { font-size: 38px; letter-spacing: -.8px; }
+    .recipe-description { font-size: 15px; }
     .servings-row { min-height: 54px; font-size: 14px; }
     .serving-control button { width: 40px; height: 40px; font-size: 18px; }
-    .modal-columns { gap: 34px; }
-    .modal-columns h3 { font-size: 23px; }
+    .recipe-columns { gap: 34px; }
+    .recipe-columns h3 { font-size: 23px; }
     .ingredient-list, .steps { font-size: 14px; line-height: 1.7; }
     .shopping-box { gap: 14px; margin-top: 26px; padding: 22px; border-radius: 18px; }
     .shopping-box h3 { font-size: 25px; }
@@ -385,11 +356,6 @@
 
     @media (max-width: 800px) {
       .page { width: min(100% - 44px, 680px); }
-      .intro { grid-template-columns: minmax(0,1fr) 190px; column-gap: 24px; min-height: 300px; padding: 46px 0 38px; }
-      .intro-art { width: 176px; height: 176px; font-size: 80px; opacity: 1; }
-      h1 { font-size: clamp(43px, 7vw, 60px); letter-spacing: -2.7px; }
-      .intro-copy { max-width: 470px; font-size: 16px; }
-      .dish-maker { grid-template-columns: 1fr; gap: 18px; }
       .finder-main, .finder-options { padding: 26px; }
       .finder-options { border-top: 1px solid var(--line); border-left: 0; }
       .recipe-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -402,33 +368,6 @@
       header { min-height: 68px; }
       .brand { gap: 9px; font-size: 19px; }
       .brand-mark { width: 35px; height: 35px; border-radius: 12px; font-size: 17px; }
-      .header-right { gap: 0; }
-      .nav-link { display: none; }
-      .saved-link { min-height: 44px; padding: 0 11px; font-size: 12px; }
-      .saved-count { width: 21px; height: 21px; font-size: 12px; }
-      .intro {
-        grid-template-columns: minmax(0,1fr) 82px;
-        grid-template-rows: auto auto auto;
-        column-gap: 6px;
-        min-height: 0;
-        padding: 39px 0 31px;
-      }
-      .eyebrow { gap: 7px; font-size: 10px; letter-spacing: .9px; }
-      .eyebrow::before { width: 12px; }
-      h1 { max-width: 360px; margin: 12px 0 11px; font-size: clamp(39px, 10vw, 47px); line-height: 1.04; letter-spacing: -2px; }
-      h1 em { letter-spacing: -1.8px; }
-      .intro-copy { max-width: 315px; font-size: 15px; line-height: 1.5; }
-      .intro-art { grid-column: 2; grid-row: 1 / 4; align-self: center; width: 78px; height: 78px; margin-right: 1px; font-size: 39px; opacity: .86; }
-      .intro-art::before { inset: -6px; }
-      .intro-art::after { inset: 7px; }
-      .dish-maker { gap: 16px; margin-bottom: 14px; padding: 21px 18px; border-radius: 20px; }
-      .dish-maker-kicker { font-size: 10px; }
-      .dish-maker h2 { font-size: 24px; line-height: 1.12; }
-      .dish-maker-copy { font-size: 14px; }
-      .dish-maker-form { align-items: stretch; flex-direction: column; gap: 9px; }
-      .dish-maker-input, .dish-maker-submit { width: 100%; min-height: 52px; font-size: 15px; }
-      .dish-maker-submit { font-size: 15px; }
-      .dish-maker-message { font-size: 12px; }
       .finder { border-radius: 21px; }
       .finder-main, .finder-options { padding: 22px 18px; }
       .field-label { align-items: flex-start; font-size: 16px; }
@@ -448,33 +387,33 @@
       .random-button { min-height: 44px; font-size: 14px; }
       .results { padding: 41px 0 55px; }
       .results-top { gap: 8px; margin-bottom: 17px; }
-      .results-kicker { margin-bottom: 7px; font-size: 10px; }
-      h2 { font-size: 31px; }
+      #resultsTitle { font-size: 31px; }
       .results-caption { max-width: 350px; font-size: 14px; text-align: left; }
-      .recipe-grid { grid-template-columns: 1fr; gap: 14px; }
+      .recipe-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
       .recipe-card { border-radius: 18px; }
       .card-art { height: 170px; }
       .card-body { padding: 18px; }
-      .card-title, .card-description { min-height: 0; }
+      .card-title, .card-description { min-height: 0; overflow-wrap: anywhere; }
       .card-title { margin-bottom: 8px; font-size: 22px; }
       .card-description { font-size: 14px; }
-      .card-meta { font-size: 13px; }
+      .card-meta { flex-wrap: wrap; font-size: 13px; }
       .card-meta .open-recipe { min-height: 44px; padding-inline: 9px; }
       footer { gap: 10px; padding: 20px 0 calc(24px + env(safe-area-inset-bottom)); font-size: 12px; }
 
-      dialog { width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
-      dialog::backdrop { background: rgba(20,27,21,.48); }
-      .modal-art { height: 164px; }
-      .modal-art .recipe-pixel { width: 100px; height: 100px; }
-      .modal-close { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; }
-      .modal-content { padding: 23px 19px calc(28px + env(safe-area-inset-bottom)); }
-      .modal-title { font-size: 31px; line-height: 1.1; }
-      .modal-description { font-size: 14px; }
+      .recipe-cover { height: 164px; }
+      .recipe-cover .recipe-pixel { width: 100px; height: 100px; }
+      .recipe-body {
+        padding: 23px 19px calc(28px + env(safe-area-inset-bottom, 0px));
+        padding-inline: max(19px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+        overflow-wrap: anywhere;
+      }
+      .recipe-title { font-size: 31px; line-height: 1.1; }
+      .recipe-description { font-size: 14px; }
       .servings-row { gap: 12px; font-size: 13px; }
       .serving-control { gap: 8px; }
       .serving-control button { width: 44px; height: 44px; }
-      .modal-columns { grid-template-columns: 1fr; gap: 19px; }
-      .modal-columns h3 { margin-bottom: 8px; font-size: 22px; }
+      .recipe-columns { grid-template-columns: minmax(0, 1fr); gap: 19px; }
+      .recipe-columns h3 { margin-bottom: 8px; font-size: 22px; }
       .ingredient-list, .steps { font-size: 14px; }
       .shopping-box { gap: 12px; margin-top: 22px; padding: 18px 15px; border-radius: 17px; }
       .shopping-box h3 { font-size: 23px; }
@@ -484,9 +423,9 @@
       .store-auth, .store-connected, .store-cart { padding: 14px; }
       .store-form { flex-direction: column; }
       .store-form input { width: 100%; min-width: 0; }
-      .store-address-row { grid-template-columns: 1fr; gap: 10px; }
+      .store-address-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
       .store-address-row .store-action { width: 100%; }
-      .store-product-grid { grid-template-columns: 1fr; }
+      .store-product-grid { grid-template-columns: minmax(0, 1fr); }
       .store-product { grid-template-columns: 56px minmax(0,1fr); gap: 8px 10px; padding: 10px; }
       .store-product-image { width: 56px; height: 56px; }
       .store-product-controls { grid-template-columns: 76px minmax(0,1fr); gap: 8px; }
@@ -494,10 +433,6 @@
     }
     @media (max-width: 360px) {
       .page { width: calc(100% - 28px); }
-      .intro { grid-template-columns: minmax(0,1fr) 62px; }
-      .intro-art { width: 58px; height: 58px; font-size: 30px; }
-      .intro-copy { font-size: 14px; }
-      .dish-maker { padding-inline: 15px; }
       .finder-main, .finder-options { padding-inline: 15px; }
       .options-grid { grid-template-columns: 1fr; }
       .select-label { min-height: 0; }
@@ -508,176 +443,311 @@
     }
     .pixel-art { display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
     .recipe-pixel { width: 108px; height: 108px; }
-    .modal-art .recipe-pixel { width: 132px; height: 132px; }
-    .intro-art .pixel-art { width: 68%; height: 68%; transform: rotate(8deg); }
-    .pixel-icon { display: inline-block; flex: none; width: 18px; height: 18px; vertical-align: -4px; image-rendering: pixelated; }
-    .favorite .pixel-art { width: 22px; height: 22px; }
-    .favorite:not(.active) .pixel-art { filter: grayscale(1); opacity: .52; }
-    .card-meta .pixel-icon { width: 16px; height: 16px; vertical-align: -3px; }
+    .generated-dish-illustration { border-radius: 13px; object-fit: cover; }
+    .sprite { background-size: 400% 400%; background-repeat: no-repeat; }
+    .sprite-dishes { background-image: url('/assets/soupasta-dishes.png'); }
+    .sprite-ingredients { background-image: url('/assets/soupasta-ingredients.png'); }
+    .pixel-icon { display: block; flex: none; width: 16px; height: 16px; }
+    .pixel-ink { fill: var(--icon-ink, currentColor); }
+    .pixel-fill { fill: var(--icon-fill, #fff8e8); }
+    .pixel-accent { fill: var(--icon-accent, #d9a34c); }
+    .pixel-highlight { fill: var(--icon-highlight, var(--icon-fill, #fff8e8)); }
+    [data-ui-icon] { display: inline-grid; flex: none; place-items: center; }
+    .card-meta .pixel-icon { --icon-accent: #729169; --icon-fill: #e8f0dd; }
     .store-product-fallback .pixel-art { width: 42px; height: 42px; }
-    .footer-heart { display: inline-block; width: 16px; height: 16px; margin-left: 3px; vertical-align: -4px; }
+    .footer-heart { display: inline-block; width: 16px; height: 16px; margin-left: 3px; vertical-align: -4px; --icon-ink: #8c392f; --icon-fill: #e66c56; --icon-highlight: #ffc8ae; }
     .footer-heart .pixel-art { width: 100%; height: 100%; }
+
+    html { scroll-padding-bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
+    body { padding-bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
+    .tab-bar {
+      position: fixed;
+      z-index: 5;
+      inset-inline: 0;
+      bottom: max(12px, env(safe-area-inset-bottom, 0px));
+      width: min(calc(100% - 32px), 420px);
+      margin-inline: auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      padding: 7px;
+      border: 1px solid #dde6dc;
+      border-radius: 20px;
+      background: rgba(251, 252, 249, .96);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 6px 28px rgba(38, 55, 42, .12);
+    }
+    .tab-link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 54px;
+      padding: 5px 2px;
+      border-radius: 13px;
+      color: #5f6e63;
+      text-decoration: none;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+    .tab-link:hover { background: #edf2eb; }
+    .tab-link[aria-current="page"] { background: #e3eddd; color: #244833; font-weight: 750; }
+    .tab-link:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+    .tab-icon { position: relative; display: grid; place-items: center; width: 26px; height: 24px; }
+    .tab-icon .pixel-icon { width: 24px; height: 24px; }
+    .tab-link { --icon-fill: #f8f5e9; --icon-accent: #b8c8a4; }
+    .tab-link[aria-current="page"] { --icon-fill: #fff4ce; --icon-accent: #d9a249; }
+    .tab-link[data-section="saved"][aria-current="page"] { --icon-ink: #8c392f; --icon-fill: #e66c56; --icon-highlight: #ffc8ae; }
+    .tab-count {
+      position: absolute;
+      top: -2px;
+      left: 18px;
+      min-width: 16px;
+      padding: 2px 4px;
+      border-radius: 10px;
+      background: var(--green);
+      color: white;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.25;
+      text-align: center;
+    }
+    .results-reset { align-self: start; }
+    .results-reset[hidden] { display: none; }
+
+    .primary, .dish-maker-submit, .random-button, .store-action, .store-link, .store-select-product, .card-meta .open-recipe {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .primary, .dish-maker-submit, .store-action.primary-small {
+      background: #2b5a40;
+      box-shadow: inset 0 -3px 0 #214832;
+      --icon-accent: #fbd58b;
+      --icon-fill: #cbdcbc;
+    }
+    .primary:hover, .dish-maker-submit:hover, .store-action.primary-small:hover:not(:disabled) { background: #234a35; }
+    .random-button, .store-action, .store-select-product, .card-meta .open-recipe {
+      background: #faf8ee;
+      border: 1px solid #dbe4d6;
+      color: #2d553d;
+      border-radius: 11px;
+      --icon-accent: #c78f31;
+      --icon-fill: #f8dfa1;
+    }
+    .store-action.primary-small { color: #fff; border-color: #2b5a40; }
+    .card-meta .open-recipe { padding-inline: 9px; }
+    .random-button:hover, .store-action:not(.primary-small):hover:not(:disabled), .store-select-product:hover, .card-meta .open-recipe:hover { background: #e8efdf; }
+    .store-product.selected .store-select-product, .store-product.selected .store-select-product:hover { background: #dcebd9; border-color: #72956c; color: #234a35; }
+    .favorite, .serving-control button { background: #fffaf0; border: 1px solid #dbe4d6; color: #31573f; border-radius: 12px; }
+    .favorite .pixel-icon { width: 24px; height: 24px; }
+    .favorite:hover, .serving-control button:hover { background: #edf2e4; }
+    .favorite[aria-pressed="true"] { background: #fff0e5; border-color: #edc3b0; --icon-ink: #8c392f; --icon-fill: #e66c56; --icon-highlight: #ffc8ae; }
+    .ingredient-chip button { display: grid; place-items: center; }
+    .ingredient-chip .pixel-icon { width: 12px; height: 12px; }
+    .primary:active, .dish-maker-submit:active:not(:disabled), .random-button:active, .store-action:active:not(:disabled), .store-select-product:active, .tab-link:active, .favorite:active, .serving-control button:active { transform: translateY(1px); }
+    .dish-maker-submit:disabled { opacity: .65; cursor: wait; }
+    .recent-recipe { margin-top: 8px; }
+    .recent-recipe[hidden] { display: none; }
+    .recipe-details { width: min(100%, 860px); margin-inline: auto; padding-block: 22px 42px; }
+    .recipe-sheet { overflow: hidden; border: 1px solid #dfe7de; border-radius: 22px; background: #fffefa; }
+    .recipe-back { margin-bottom: 13px; }
+    .recipe-back .pixel-icon { transform: scaleX(-1); }
+    .recipe-title { overflow-wrap: anywhere; }
+
+    @media (max-width: 560px) {
+      html { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+      body { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+      .tab-bar {
+        bottom: 0;
+        width: 100%;
+        padding: 5px max(8px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+        border-width: 1px 0 0;
+        border-radius: 0;
+        box-shadow: 0 -3px 16px rgba(38, 55, 42, .06);
+      }
+      .tab-link { font-size: 11px; }
+    }
+    @media (max-width: 400px) {
+      .home-hero { min-height: 335px; }
+      .dish-maker-form { grid-template-columns: minmax(0, 1fr); }
+      .dish-maker-submit { width: 100%; }
+      .store-product-image { grid-row: 1; }
+      .store-product-controls { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
   <div class="page">
     <header>
-      <a class="brand" href="#top" aria-label="SouPasta — на главную"><span class="brand-mark">S</span> SouPasta</a>
-      <div class="header-right">
-        <button class="nav-link" id="allRecipesButton">Идеи на каждый день</button>
-        <button class="saved-link" id="savedButton">Сохранённое <span class="saved-count" id="savedCount">0</span></button>
-      </div>
+      <a class="brand" href="#home" data-section="home" aria-label="SouPasta — на главную"><span class="brand-mark">S</span> SouPasta</a>
     </header>
 
     <main id="top">
-      <section class="intro">
-        <div class="eyebrow">Вдохновение для домашней кухни</div>
-        <h1>Что приготовить <em>сегодня?</em></h1>
-        <p class="intro-copy">Расскажи, что есть в холодильнике — подберём что-нибудь вкусное и поможем довести идею до ужина.</p>
-        <div class="intro-art" aria-hidden="true"></div>
-      </section>
+      <div id="homeView">
+        <section class="home-hero" aria-labelledby="homeTitle">
+          <img class="home-hero-mark pixel-art" src="/assets/soupasta-lemon.png" alt="" width="256" height="256">
+          <h1 id="homeTitle" tabindex="-1">Что приготовить <em>сегодня?</em></h1>
+          <form class="dish-maker-form" id="dishPromptForm">
+            <input class="dish-maker-input" id="dishPromptInput" type="text" maxlength="100" placeholder="Например, паста с лососем" aria-label="Название блюда" required>
+            <button class="dish-maker-submit" type="submit"><span data-ui-icon="sparkle"></span><span data-submit-label>Собрать рецепт</span></button>
+          </form>
+          <p class="dish-maker-message" id="dishPromptMessage" role="status" aria-live="polite"></p>
+          <button class="store-action recent-recipe" id="openPreparedRecipe" type="button" hidden>Открыть рецепт</button>
+        </section>
 
-      <section class="dish-maker" aria-label="Создать рецепт по названию блюда">
-        <div><span class="dish-maker-kicker">Есть конкретное желание?</span><h2>Соберём рецепт по названию</h2><p class="dish-maker-copy">Напиши блюдо — нейросеть составит рецепт, а приложение подберёт продукты для корзины. Например: паста с лососем.</p></div>
-        <div><form class="dish-maker-form" id="dishPromptForm"><input class="dish-maker-input" id="dishPromptInput" type="text" maxlength="100" placeholder="Например: паста с лососем" aria-label="Название блюда" required><button class="dish-maker-submit" type="submit">Собрать рецепт</button></form><p class="dish-maker-message" id="dishPromptMessage" role="status" aria-live="polite"></p></div>
-      </section>
+        <details class="pantry-options">
+          <summary>Подобрать по продуктам</summary>
+          <section class="finder" aria-label="Подбор рецепта">
+            <div class="finder-main">
+              <label class="field-label" for="ingredientInput">Что у тебя есть? <span class="field-hint">Добавь продукты и нажми Enter</span></label>
+              <div class="ingredient-box" id="ingredientBox">
+                <input id="ingredientInput" type="text" autocomplete="off" placeholder="Например: яйца, помидоры, сыр">
+              </div>
+              <div class="suggestion-row">
+                <span>Добавить:</span>
+                <button class="suggestion" data-ingredient="яйца">яйца</button>
+                <button class="suggestion" data-ingredient="помидоры">помидоры</button>
+                <button class="suggestion" data-ingredient="картофель">картофель</button>
+                <button class="suggestion" data-ingredient="курица">курица</button>
+              </div>
+            </div>
+            <div class="finder-options">
+              <p class="options-label">А рецепт пусть будет…</p>
+              <div class="options-grid">
+                <label><span class="select-label">На приготовление</span><select id="timeSelect"><option value="99">Любое время</option><option value="15">До 15 минут</option><option value="30">До 30 минут</option><option value="45">До 45 минут</option></select></label>
+                <label><span class="select-label">На сколько человек</span><select id="servingsSelect"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+              </div>
+              <div class="diet-row" aria-label="Пожелания к рецепту">
+                <label class="diet"><input type="checkbox" value="vegetarian"><span>Без мяса</span></label>
+                <label class="diet"><input type="checkbox" value="dairyFree"><span>Без молочного</span></label>
+                <label class="diet"><input type="checkbox" value="glutenFree"><span>Без глютена</span></label>
+              </div>
+            </div>
+            <div class="action-row" style="grid-column:1 / -1; padding:0 30px 25px; margin:0;">
+              <button class="primary" id="findButton">
+                <span data-ui-icon="search"></span>
+                Подобрать рецепты
+              </button>
+              <button class="random-button" id="randomButton"><span data-ui-icon="shuffle"></span>Удиви меня</button>
+            </div>
+          </section>
+        </details>
+      </div>
 
-      <section class="finder" aria-label="Подбор рецепта">
-        <div class="finder-main">
-          <label class="field-label" for="ingredientInput">Что у тебя есть? <span class="field-hint">Добавь продукты и нажми Enter</span></label>
-          <div class="ingredient-box" id="ingredientBox">
-            <input id="ingredientInput" type="text" autocomplete="off" placeholder="Например: яйца, помидоры, сыр">
-          </div>
-          <div class="suggestion-row">
-            <span>Добавить:</span>
-            <button class="suggestion" data-ingredient="яйца">яйца</button>
-            <button class="suggestion" data-ingredient="помидоры">помидоры</button>
-            <button class="suggestion" data-ingredient="картофель">картофель</button>
-            <button class="suggestion" data-ingredient="курица">курица</button>
-          </div>
-        </div>
-        <div class="finder-options">
-          <p class="options-label">А рецепт пусть будет…</p>
-          <div class="options-grid">
-            <label><span class="select-label">На приготовление</span><select id="timeSelect"><option value="99">Любое время</option><option value="15">До 15 минут</option><option value="30">До 30 минут</option><option value="45">До 45 минут</option></select></label>
-            <label><span class="select-label">На сколько человек</span><select id="servingsSelect"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
-          </div>
-          <div class="diet-row" aria-label="Пожелания к рецепту">
-            <label class="diet"><input type="checkbox" value="vegetarian"><span>Без мяса</span></label>
-            <label class="diet"><input type="checkbox" value="dairyFree"><span>Без молочного</span></label>
-            <label class="diet"><input type="checkbox" value="glutenFree"><span>Без глютена</span></label>
-          </div>
-        </div>
-        <div class="action-row" style="grid-column:1 / -1; padding:0 30px 25px; margin:0;">
-          <button class="primary" id="findButton">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/><path d="m17 15 3 3-3 3"/></svg>
-            Подобрать рецепты
-          </button>
-          <button class="random-button" id="randomButton">Удиви меня</button>
-        </div>
-      </section>
-
-      <section class="results" id="ideas">
+      <section class="results" id="ideas" aria-labelledby="resultsTitle" hidden>
         <div class="results-top">
-          <div><div class="results-kicker" id="resultsKicker">Немного вдохновения</div><h2 id="resultsTitle">Вкусные идеи</h2></div>
+          <h1 id="resultsTitle" tabindex="-1">Вкусные идеи</h1>
           <div class="results-caption" id="resultsCaption">Несколько простых рецептов, чтобы решить вопрос с ужином.</div>
+          <button class="store-action results-reset" id="resetRecipeResults" type="button" hidden>Все рецепты</button>
         </div>
         <div class="recipe-grid" id="recipeGrid" aria-live="polite"></div>
       </section>
+      <section class="recipe-details" id="recipeDetails" aria-labelledby="recipeTitle" hidden></section>
     </main>
-    <footer><span>SouPasta — идеи для повседневной кухни</span><span>Готовь в своём ритме <i class="footer-heart" aria-hidden="true"></i></span></footer>
+    <footer><span>SouPasta — идеи для повседневной кухни</span><span>Готовь в своём ритме <i class="footer-heart" data-ui-icon="heart" aria-hidden="true"></i></span></footer>
   </div>
 
-  <dialog id="recipeDialog" aria-labelledby="modalTitle">
-    <div id="modalContent"></div>
-  </dialog>
+  <nav class="tab-bar" id="mainNavigation" aria-label="Разделы SouPasta">
+    <a class="tab-link" href="#home" data-section="home" aria-current="page"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="home"></span></span>Главная</a>
+    <a class="tab-link" href="#recipes" data-section="recipes"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="book"></span></span>Рецепты</a>
+    <a class="tab-link" href="#saved" data-section="saved"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="heart"></span><span class="tab-count" id="savedCount" hidden></span></span>Сохранённое</a>
+  </nav>
 
   <script>
-    const pixelPalette = {
-      O:'#30251d', B:'#79401f', b:'#bc7337', Y:'#ffc928', y:'#df9400', H:'#fff39d',
-      G:'#35a34a', g:'#15552e', W:'#fff8e7', w:'#e8d8b1', R:'#e84b36', r:'#a9302a',
-      S:'#f18468', s:'#b74c43', P:'#f5d36d', p:'#ce9637', M:'#d5b48b', m:'#8d6949',
-      N:'#fff1d1', n:'#d7bd8d', V:'#749352', v:'#425d35', C:'#d88a49', c:'#8d4d2c',
-      L:'#9bc96b', l:'#5b8c44', A:'#fff1b0', a:'#c49b45', K:'#191c18', q:'#d8e8b5'
-    };
-    function lemonPixelRows() {
-      const grid = Array.from({length:24}, () => Array(24).fill('.'));
-      const set = (x,y,color) => { if (grid[y] && x >= 0 && x < 24) grid[y][x] = color; };
-      const wholeLemon = [[7,16,18],[8,13,20],[9,10,21],[10,8,22],[11,7,22],[12,6,21],[13,6,20],[14,7,19],[15,8,18],[16,10,17],[17,13,16]];
-      // A small pair of leaves sits behind the fruit.
-      [[15,3,'g'],[16,3,'G'],[14,4,'g'],[15,4,'G'],[16,4,'G'],[17,4,'g'],[14,5,'g'],[15,5,'G'],[16,5,'G'],[17,5,'G'],[18,5,'g'],[15,6,'g'],[16,6,'G'],[17,6,'g']].forEach(([x,y,color]) => set(x,y,color));
-      wholeLemon.forEach(([y,left,right]) => {
-        for (let x = left; x <= right; x++) {
-          const edge = x === left || x === right;
-          set(x,y,edge ? 'O' : (x >= right - 3 || (y >= 13 && x >= left + 5) ? 'y' : 'Y'));
-        }
-      });
-      // Bright pixel highlights give the whole lemon a rounded, glossy side.
-      [[13,8],[14,8],[12,9],[13,9],[11,10]].forEach(([x,y]) => set(x,y,'H'));
-      // Front-facing lemon half: dark peel, yellow rind, then segmented pale pulp.
-      const slice = [[10,9,11],[11,7,13],[12,5,15],[13,4,16],[14,3,17],[15,2,17],[16,2,17],[17,3,16],[18,4,15],[19,5,14],[20,6,13],[21,7,12],[22,8,11]];
-      slice.forEach(([y,left,right]) => {
-        for (let x = left; x <= right; x++) {
-          const edge = x === left || x === right;
-          const rind = x === left + 1 || x === right - 1;
-          set(x,y,edge ? 'O' : rind ? 'Y' : 'W');
-        }
-      });
-      // Uneven wedges and a soft pith center make it read as a cut citrus slice.
-      [[8,13],[9,13],[7,14],[8,14],[12,14],[13,14],[6,15],[7,15],[11,15],[12,15],[13,15],[5,16],[6,16],[8,16],[12,16],[13,16],[14,16],[6,17],[7,17],[12,17],[13,17],[7,18],[8,18],[11,18],[12,18],[8,19],[10,19],[11,19]].forEach(([x,y]) => set(x,y,'P'));
-      [[9,14],[10,14],[9,15],[10,15],[9,16],[10,16],[9,17],[10,17],[9,18],[10,18]].forEach(([x,y]) => set(x,y,'H'));
-      return grid.map(row => row.join(''));
+    const pixelColors = {i:'pixel-ink', f:'pixel-fill', a:'pixel-accent', h:'pixel-highlight'};
+    function mirrorPixels(half) {
+      return half.map(row => row + [...row].reverse().join(''));
     }
     const pixelArtRows = {
-      lemon: lemonPixelRows(),
-      omelet: ['....OOOOOOOO....','..OOwwwwwwwwOO..','.OwwWWWWWWWWwwO.','OwwYYYYYYYYYwwO..','OwwYYYYyyyyYYwwO.','OwwYYYYYYYYYYwwO.','.OwwwwwwRwwwwwO..','..OwwwwwwwwwO...','...OOwwwwOO.....','.....OOOO.......'],
-      pasta: ['....OOOOOOOO....','...OwwwwwwwwO...','..OwwPPPPPPwwO..','.OwwPPpPPPPwwO..','OwwPPPpPPPPpwwO.','OwwPPPPPPpPPwwO.','OwwPPpPPPPPPwwO.','.OwwPPPPPPPPwO..','..OwwwwwwwwwwO..','...OOwwwwwwOO...','....ObBBBBbO....','.....OOOOOO.....'],
-      curry: ['....OOOOOOOO....','...OwwwwwwwwO...','..OwwRRRRRRwwO..','.OwwRRyRRRRRwwO.','OwwRRRRgRRRRRwwO','OwwRRGrrrrRRRwwO','OwwRRRRRRRRRRwwO','.OwwwwwwwwwwwO..','..OwwwwwwwwwwO..','...OOwwwwwwOO...','....ObBBBBbO....','.....OOOOOO.....'],
-      buckwheat: ['....OOOOOOOO....','...OwwwwwwwwO...','..OwwBBBBBBwwO..','.OwwBBmBBBBBwwO.','OwwBBBBBBBBBBwwO','OwwBBnBBBBBBBwwO','OwwBBBBBBmBBBwwO','OwwBBBBBBBBBBwwO','.OwwwwwwwwwwwO..','..OwwwwwwwwwwO..','...OOwwwwwwOO...','....ObBBBBbO....','.....OOOOOO.....'],
-      soup: ['....OOOOOOOO....','...OwwwwwwwwO...','..OwwRRRRRRwwO..','.OwwRRRyyyRRwwO.','OwwRRyyyRyyRRwwO','OwwRRRRRRRRRRwwO','OwwRRRRGgRRRRwwO','.OwwwwwwwwwwwO..','..OwwwwwwwwwwO..','...OOwwwwwwOO...','....ObBBBBbO....','.....OOOOOO.....'],
-      quesadilla: ['.............OO','............OYYO','..........OYYYYO','........OYYYYYYO','......OYYYYYYYYO','....OYYYYYYYYYYO','..OYYYYYYYYYYYYO','..OYYYYYYYYYYYYO','..OYYYYYYRYGYYYO','..OYYYYYYYYYYYYO','...OYYYYYYYYYYO.','....OOOOOOOOOO..'],
-      salmon: ['....OOOOOOOO....','..OOssssssssOO..','.OsSSSSSSSSSSsO.','OssSSSSSSSSSSSSO','OssSwwSSwwSSSSSO','OssSSwwSSwwSSSSO','OssSSSSSSSSSSSSO','.OssSSSSSSSSSsO..','..OOssssssssOO...','....OOOOOOOO.....'],
-      chicken: ['.........OOO.....','.......OOCCCcO...','.....OOCCCCCCcO..','...OOCCCCCCCCcO..','..OCCCCCCCCCCcO..','.OCCCCCCCCCCCcO..','OCCCCCCCCCcCCcO..','OCCCCCCCCCCCCO...','.OCCCCCCCCCcO....','..OCCCCCCCO.......','...OOOwwOO.........','......OwwO.........','......OwwO.........','.......OOO.........'],
-      pancakes: ['.....OOOOOO.....','....OwwwwwwO....','...OwwYYYYwwO...','...OwwYHHYwwO...','...OwwYYYYwwO...','...OwwwwwwwwO...','..OOwwwwwwwwOO..','.OwwwwYYYYwwwwO.','OwwwwwwwwwwwwwwO','.OwwwwwwwwwwwwO..','..OOwwwwwwwwOO...','....OOOOOOOO.....'],
-      rice: ['....OOOOOOOO....','...OwwwwwwwwO...','..OwwNNNNNNwwO..','.OwwNNnNNNNNwwO.','OwwNNNNNNNNNNwwO','OwwNNNNnNNNNNwwO','.OwwNNNNNNNNwwO..','..OwwwwwwwwwwO..','...OOwwwwwwOO...','....ObBBBBbO....','.....OOOOOO.....'],
-      salad: ['....gG....gG....','...gGGG..gGGg...','....lG....Gg....','..OOgGgGGgGgOO..','.OwwGGgGGgGGwwO.','OwwGGGgGGGGGwwO.','OwwGgGGGGgGGwwO.','.OwwwwwwwwwwwO..','..OwwwwwwwwwwO..','...OOwwwwwwOO...','....ObBBBBbO....','.....OOOOOO.....'],
-      dinner: ['....OOOOOOOO....','..OOwwwwwwwwOO..','.OwwwwwwwwwwwwO.','OwwwwwwwwwwwwwwO','OwwwwwwwwwwwwwwO','.OwwwwwwwwwwwwO.','..OOwwwwwwwwOO..','....OOOOOOOO....','......OOOO......','.....OwwwwO.....','......OOOO......'],
-      cake: ['......OOOO......','.....OwwwwO.....','....OwwwwwwO....','...ORRRRRRRRO...','..OwwwwwwwwwwO..','.ORRRRRRRRRRRRO.','OwwwwwwwwwwwwwwO','OwwwwwwwwwwwwwwO','.OwwwwwwwwwwwwO.','..OOOOOOOOOOOO..','...OYYYYYYYYO...','....OOOOOOOO....'],
-      sandwich: ['....OOOOOOOO....','...ObbbbbbbbO...','..OwwwwwwwwwwO..','.OGGGGGGGGGGGGO.','OwwwwwwwwwwwwwwO','.OBBBBBBBBBBBBO.','..OwwwwwwwwwwO..','...ObbbbbbbbO...','....OOOOOOOO....'],
-      basket: ['..OO..........OO.','...O..........O..','....O........O...','.....O......O....','......O....O......','.......O..O.......','....OOOOOOOOOOO...','...OBBBBBBBBBBO...','..OObBBBBBBBBbOO..','..O............O..','..OOO........OOO..','...OOO......OOO...','.....OOOOOOOO......'],
-      egg: ['......OOOO......','....OOwwwwOO....','...OwwWWWWwwO...','..OwwWWWWWWwwO..','.OwwWWWWWWWWwwO.','OwwWWWWWWWWWWwwO','.OwwWWWWWWWWwwO.','..OwwWWWWWWwwO..','...OOwwwwwwOO...','.....OOOOOO.....'],
-      milk: ['.....OOOOOO.....','....OwwwwwwO....','...OwWwwwwwwO...','..OwWWwwwwwwwO..','..OwwwwwwwwwwO..','..OwwwwwwwwwwO..','..OwqwwwwwwwwO..','..OwqwwwwwwwwO..','..OwwwwwwwwwwO..','...OwwwwwwwwO...','....OOOOOOOO....'],
-      cheese: ['....OOOOOOO.....','...OYYYYYYYO....','..OYYYYYYYYYO...','.OYYYYHYYYYYYO..','OYYYYHYYYYYYYYO.','OYYYYYYYYYYYYYO.','OYYYYyYYYYYYYYO.','.OYYYYYYYYYYYYO..','..OOOOOOOOOOOO...'],
-      garlic: ['......OOOO......','.....OwwwwO.....','....OwwWWwwO....','...OwwWWWWwwO...','...OwwWWWWwwO...','....OwwWWwwO....','.....OwwwwO.....','......OwwO......','.....OwOOwO.....','....OwO..OwO....','....OO....OO....'],
-      greens: ['......gG........','.....gGGG.......','......gGg.......','...gGGg..........','..gGGGGg.........','...gGGg..........','......gG.........','.....gGGg........','....gGGGGg.......','.....gGGg........','......gG.........','.......g.........'],
-      mushroom: ['.....OOOOOO.....','...OOwwwwwwOO...','..OwwwwwwwwwwO..','.OwwwwwwwwwwwwO.','OwwwwwwwwwwwwwwO','OwwwwwwwwwwwwwwO','.OwwwwwwwwwwwwO.','..OwwwwwwwwwwO..','....OwwwwwwO....','....OwwwwwwO....','....OwwwwwwO....','.....OOOOOO.....'],
-      tomato: ['.......GG.......','......gGGg......','.....GGgGGG.....','....OOYYYYOO....','...OYYYYYYYYO...','..OYYYYRRYYYYO..','.OYYYYRRRRYYYYO.','OYYYYRRRRRRYYYYO','OYYYYRRRRRRYYYYO','.OYYYYRRRRYYYYO.','..OYYYYRRYYYYO..','...OOYYYYYYOO...','.....OOOOOO.....'],
-      potato: ['.....OOOOOO.....','...OOyyyyyyOO...','..OyyyyyyyyyyO..','.OyyYyyyyyYyyyyO','OyyyyyyyyyyyyyyO','OyyyyYyyyyyyyyyO','.OyyyyyyyyyyyO..','..OOyyyyyyyyOO..','....OOOOOOOO....'],
-      carrot: ['......GG........','.....gGGG.......','......GGg.......','.......O........','......OYYO......','.....OYYYYO.....','....OYYYYYYO....','...OYYYYYYYYO...','...OYYYYYYYYO...','....OYYYYYYO....','.....OYYYYO.....','......OOOO......'],
-      onion: ['......OOOO......','....OOwwwwOO....','...OwwWWWWwwO...','..OwwwwwwwwwwO..','.OwwwwwwwwwwwwO.','OwwwwwwwwwwwwwwO','.OwwwwwwwwwwwwO.','..OwwwwwwwwwwO..','...OwwwwwwwwO...','....OOwwwwOO....','......OOOO......'],
-      cucumber: ['....OOOOOOOO....','...OGGGGGGGGO...','..OGGGGGGGGGGO..','.OGGGGqGGGGGGO...','OGGGGGGGGGGGGGO.','OGGGGGqGGGGGGGGO','OGGGGGGGGGGGGGO.','.OGGGGGGGGGGGO...','..OGGGGGGGGGO...','...OOOOOOOOO....'],
-      pepper: ['......gGG........','.....gGGG........','....OOOOGOO......','...ORRRRRRRRO...','..ORRRRRRRRRO....','.ORRRRRRRRRRRRO..','ORRRRrRRRRRRRRRO.','ORRRRRRRRRRRRRRO.','.ORRRRRRRRRRRRO..','..ORRRRRRRRRO....','...OOOOOOOOO.....'],
-      oil: ['......OOOO......','.....OwwwwO.....','.....OwYYwO.....','.....OwYYwO.....','.....OwwwwO.....','......OwwO......','......OwwO......','......OwwO......','......OwwO......','.....OOwwOO.....','....OwwwwwwO....','....OwwwwwwO....','.....OOOOOO.....'],
-      shrimp: ['....OO..........','...OSSOO........','..OSSSSSO.......','.OSSSSSSSO......','OSSSSSSSSSOO....','.OSSSSSSSSSSO...','..OSSSSSSSSSO..','...OOSSSSSSSO.','.....OOOOSSSO.','.........OOOO..'],
-      clock: ['....OOOOOOOO....','..OOwwwwwwwwOO..','.OwwwwwwwwwwwwO.','OwwwwwwwwwwwwwwO','OwwwwwwOwwwwwwO.','OwwwwwwOOwwwwwO.','OwwwwwwOwwwwwwO.','OwwwwwwOwwwwwwO.','.OwwwwwwwwwwwwO.','..OOwwwwwwwwOO..','....OOOOOOOO....'],
-      sprout: ['.......g........','......gGg.......','.....gGGGg......','......gGg.......','.....gGGg........','....gGGGg.......','.....gGGg.......','......gG.........','......gG.........','...OOOgGOOO......','..OvvvvvvvvO.....','.OvvvvvvvvvvO....','OvvvvvvvvvvvvO...','.OOOOOOOOOOOOO...'],
-      sparkle: ['.......Y........','.......Y........','..Y...YYY...Y...','...Y..YYY..Y....','....YYYYYYY.....','..YYYYYYYYYYY...','....YYYYYYY.....','...Y..YYY..Y....','..Y...YYY...Y...','.......Y........','.......Y........'],
-      heart: ['...OOOO..OOOO...','..ORRROOORRROO..','.ORRRRRRRRRRRO.','ORRRRRRRRRRRRRO','ORRRRRRRRRRRRRO','.ORRRRRRRRRRRO.','..ORRRRRRRRRO..','...ORRRRRRO....','....ORRROO.....','.....OOO.......']
+      heart: mirrorPixels([
+        '...iii..', '..ifffi.', '.ifhhffi', '.ifhffff', '.iffffff', '.iffffff',
+        '..ifffff', '...iffff', '....ifff', '.....iff', '......if', '.......i',
+      ]),
+      home: mirrorPixels([
+        '......i', '.....ia', '....iaa', '...iaaa', '..iaaaa', '.iiiiii',
+        '...ifff', '...ifff', '...ifii', '...ifia', '...ifia', '...iiii',
+      ]),
+      book: mirrorPixels([
+        '.iiii..', 'iffffii', 'ifffffi', 'ifaaafi', 'ifffffi', 'ifaaffi',
+        'ifffffi', 'ifaaafi', 'ifffffi', 'iffffii', '.iiii..',
+      ]),
+      clock: [
+        '....iiii....', '..iiffffii..', '.iffffffffi.', '.ifffiffffi.',
+        'iffffifffffi', 'iffffiiifffi', 'iffffffffffi', 'iffffffffffi',
+        '.iffffffffi.', '.iffffffffi.', '..iiffffii..', '....iiii....',
+      ],
+      sprout: [
+        '.......iii..', '......iaafi.', '.....iaaafi.', '.....iaafi..',
+        '.ii..iafi...', 'iaai.ifi....', 'iaaaii......', '.iaaii......',
+        '..iii.i.....', '......i.....', '......i.....', '....iiiii...',
+      ],
+      sparkle: [
+        '.....i......', '.....i...i..', '....ifi.iai.', '....ifi..i..',
+        '...ifffi....', 'iiiffffiii..', '...ifffi....', '....ifi.....',
+        '....ifi.....', '.....i......', '.....i......',
+      ],
+      shuffle: [
+        '.........i..', '.........ii.', 'iiii...iiiii', '....i.i..ii.',
+        '.....i...i..', '....i.i.....', '...i...i.i..', 'iii.....iii.',
+        '........iiii', '.........ii.', '.........i..',
+      ],
+      search: [
+        '..iiii......', '.iffffi.....', 'iffffffi....', 'iffffffi....',
+        'iffffffi....', 'iffffffi....', '.iffffi.....', '..iiiii.....',
+        '.......ii...', '........ii..', '.........ii.', '..........i.',
+      ],
+      arrow: [
+        '.......i....', '.......ii...', '.........i..', 'iiiiiiiiiiii',
+        'iiiiiiiiiiii', '.........i..', '.......ii...', '.......i....',
+      ],
+      external: [
+        '.....iiiiii.', '.........ii.', '........iii.', '.......ii.i.',
+        '.ii...ii..i.', '.i...ii.....', '.i..ii......', '.i.......i..',
+        '.i.......i..', '.iiiiiiiii..',
+      ],
+      close: [
+        'ii......ii', '.ii....ii.', '..ii..ii..', '...iiii...', '....ii....',
+        '....ii....', '...iiii...', '..ii..ii..', '.ii....ii.', 'ii......ii',
+      ],
+      plus: ['....ii....','....ii....','....ii....','....ii....','iiiiiiiiii','iiiiiiiiii','....ii....','....ii....','....ii....','....ii....'],
+      minus: ['iiiiiiiiii','iiiiiiiiii'],
+      check: ['.........ii','........ii.','.......ii..','......ii...','ii...ii....','.ii.ii.....','..iii......','...i.......'],
     };
-    const pixelArtSizes = {lemon:[24,24]};
-    const pixelShapeCache = Object.fromEntries(Object.entries(pixelArtRows).map(([name, rows]) => [name, rows.map((row, y) => {
-      const [width,height] = pixelArtSizes[name] || [16,18];
-      const topOffset = Math.floor((height - rows.length) / 2);
-      const normalized = row.replace(/\.+$/,'').padEnd(width,'.').slice(0,width);
-      return [...normalized].map((color, x) => pixelPalette[color] ? `<rect x="${x}" y="${y+topOffset}" width="1" height="1" fill="${pixelPalette[color]}"/>` : '').join('');
-    }).join('')]));
-    function pixelArtSvg(key, className='pixel-art') {
-      const [width,height] = pixelArtSizes[key] || [16,18];
-      return `<svg class="${className}" viewBox="0 0 ${width} ${height}" role="presentation" aria-hidden="true" focusable="false">${pixelShapeCache[key] || pixelShapeCache.basket}</svg>`;
+
+    const artAtlases = {
+      dishes: ['omelet','pasta','curry','buckwheat','soup','quesadilla','salmon','chicken',
+        'pancakes','rice','salad','cake','sandwich','dinner','ramen','salmon-pasta'],
+      ingredients: ['basket','egg','milk','cheese','garlic','greens','mushroom','tomato',
+        'potato','carrot','onion','cucumber','pepper','oil','shrimp','banana'],
+    };
+
+    function pixelIcon(key) {
+      const rows = pixelArtRows[key];
+      const left = Math.floor((16 - rows[0].length) / 2);
+      const top = Math.floor((16 - rows.length) / 2);
+      const pixels = rows.flatMap((row, y) => [...row.matchAll(/([ifah])\1*/g)].map(run =>
+        `<rect class="${pixelColors[run[1]]}" x="${left + run.index}" y="${top + y}" width="${run[0].length}" height="1"/>`)).join('');
+      return `<svg class="pixel-art pixel-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${pixels}</svg>`;
     }
-    document.querySelector('.intro-art').innerHTML = pixelArtSvg('lemon','pixel-art');
-    document.getElementById('randomButton').innerHTML = `${pixelArtSvg('sparkle','pixel-icon pixel-art')}<span>Удиви меня</span>`;
-    document.querySelector('.footer-heart').innerHTML = pixelArtSvg('heart','pixel-art');
+
+    function pixelIllustration(key, className='pixel-art') {
+      if (key === 'lemon') {
+        return `<img class="${className}" src="/assets/soupasta-lemon.png" alt="" width="256" height="256">`;
+      }
+      const dishIndex = artAtlases.dishes.indexOf(key);
+      const atlas = dishIndex === -1 ? 'ingredients' : 'dishes';
+      const index = dishIndex === -1 ? Math.max(0, artAtlases.ingredients.indexOf(key)) : dishIndex;
+      const x = index % 4 * 100 / 3;
+      const y = Math.floor(index / 4) * 100 / 3;
+      return `<span class="${className} sprite sprite-${atlas}" aria-hidden="true" style="background-position:${x}% ${y}%"></span>`;
+    }
+
+    document.querySelectorAll('[data-ui-icon]').forEach(icon => {
+      icon.innerHTML = pixelIcon(icon.dataset.uiIcon);
+    });
 
     const recipes = [
       {
@@ -743,16 +813,28 @@
     const dishPromptMessage = document.getElementById('dishPromptMessage');
     const ingredientBox = document.getElementById('ingredientBox');
     const recipeGrid = document.getElementById('recipeGrid');
-    const dialog = document.getElementById('recipeDialog');
-    let visibleRecipes = [];
-    let showingSaved = false;
+    const recipeDetails = document.getElementById('recipeDetails');
+    const resultsView = document.getElementById('ideas');
+    const homeView = document.getElementById('homeView');
+    const homeTitle = document.getElementById('homeTitle');
+    const resultsTitle = document.getElementById('resultsTitle');
+    const resetRecipeResults = document.getElementById('resetRecipeResults');
+    const openPreparedRecipe = document.getElementById('openPreparedRecipe');
+    const navigationLinks = document.querySelectorAll('#mainNavigation .tab-link');
+    let activeSection = 'home';
+    let recipeResults = null;
+    const sessionRecipes = new Map();
+    let preparedRecipe = null;
     let currentRecipe = null;
     let currentServings = 2;
     const API_TOKEN = typeof __APP_API_TOKEN__ === 'undefined' ? '' : __APP_API_TOKEN__;
+    const dishImageAvailable = '__DISH_IMAGE_ENABLED__' === 'true';
+    let dishImageRequest = null;
+    let dishImageUrl = '';
     const store = {
       connected: false, addresses: [], addressId: '', loginStep: 'phone', phone: '',
       message: '', messageType: '', productsByKey: {}, selections: {}, searchStarted: false,
-      searching: false, adding: false, cart: null, cartLoading: false
+      searchRequest: null, adding: false, cart: null, cartLoading: false
     };
     let saved = new Set(JSON.parse(localStorage.getItem('vkusno-saved') || '[]'));
 
@@ -763,41 +845,162 @@
       for (const [words, key] of synonyms) if (words.some(word => clean.includes(cleanText(word)))) return key;
       return clean;
     }
-    function storeIngredientKey(item) {
-      const name = cleanText(item.name).normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\s+/g,' ').trim();
-      if (/^(?:гречк\w*|крупа гречнев\w*|гречнев\w* круп\w*)(?: ядриц\w*)?$/u.test(name)) return 'buckwheat';
-      return name;
+    function catalogText(value) {
+      return cleanText(String(value ?? '')).normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     }
-    function storeSearchQuery(item) {
-      if (storeIngredientKey(item) === 'buckwheat') return 'крупа гречневая';
-      if (item.key === 'pasta' || /^(?:паста|макароны|спагетти)$/u.test(cleanText(item.name))) return 'макароны';
-      const normalizedName = cleanText(item.name).normalize('NFKC').replace(/[^\p{L}\p{N}\s]+/gu,' ').replace(/\s+/g,' ').trim();
-      if (/(?:пармезан|пекорино|грана падано)/u.test(normalizedName)) {
-        const preparationWords = new Set(['тертый','натертый','измельченный','измельченная','измельченное','измельченные']);
-        const broaderQuery = normalizedName.split(' ').filter(word => !preparationWords.has(word)).join(' ');
-        if (broaderQuery) return broaderQuery;
-      }
-      return item.name;
+    const plainBuckwheat = /^(?:(?:крупа )?гречк[аи]|крупа гречнев[а-я]+|гречнев[а-я]+ крупа)(?: ядрица)?$/u;
+    const productRules = [
+      {
+        ingredient: /^(?:(?:свеж[а-я]*|спел[а-я]*|очищенн[а-я]*) )*банан[ыа]?(?: (?:свеж[а-я]*|спел[а-я]*|очищенн[а-я]*))*$/u,
+        queries: ['банан'],
+        match: /^(?:(?:свеж[а-я]*|спел[а-я]*|органическ[а-я]*|fresh|ripe|organic) )*(?:бананы?|bananas?|բանան(?:ներ)?)(?= |$)/u,
+        exclude: /(?:^| )(?:суш[а-я]*|вялен[а-я]*|заморож[а-я]*|йогурт[а-я]*|творож[а-я]*|батончик[а-я]*|порошок|dried|frozen|yogh?urt|powder|smoothie|bar|bars)(?= |$)|в шоколаде/u,
+        gramsPerPiece: 180,
+      },
+      {
+        ingredient: /^(?:(?:курин[а-я]*|свеж[а-я]*|сыр[а-я]*) )*яйц[оа](?: курин[а-я]*)?$/u,
+        queries: ['яйцо куриное', 'яйцо'],
+        match: /^(?:(?:курин[а-я]*|chicken|հավի) )?(?:яйц[оа]|eggs?|ձու|ձվեր)(?= |$)/u,
+        exclude: /перепел|quail|լորի|утин|гусин|duck|goose|կաթն|помидор|тома[тд]|tomat|լոլիկ|яичн|меланж|egg powder|egg whites|крошк/u,
+        packagedOnly: true,
+      },
+      {
+        ingredient: /^(?:яйц[оа] перепелин[а-я]*|перепелин[а-я]* яйц[оа])$/u,
+        queries: ['яйцо перепелиное', 'перепелиные яйца'],
+        match: /^(?:перепелин[а-я]* яйц[оа]|яйц[оа] перепелин[а-я]*|quail eggs?|լորի ձու)(?= |$)/u,
+        exclude: /мясо|тушк|филе|meat|կաթն|маринован|pickled/u,
+        packagedOnly: true,
+      },
+      {
+        ingredient: plainBuckwheat,
+        queries: ['крупа гречневая', 'гречка'],
+        match: /^(?:(?:крупа )?(?:гречк[а-я]*|гречнев[а-я]*)|buckwheat|հնդկացորեն)(?= |$)/u,
+        exclude: /хлоп[ьъ]я|пюре|каша|мука|лапш|макарон|flour|flakes|porridge|noodles/u,
+      },
+      {
+        ingredient: /^(?:(?:сух[а-я]+ )?(?:паста|макароны|макаронные изделия))$/u,
+        queries: ['макароны', 'спагетти'],
+        match: /^(?:макарон[а-я]*|спагетти|пенне|фузилли|фарфалле|тальятелле|вермишел[а-я]*|pasta|spaghetti|penne|fusilli|մակարոն[ա-ֆ]*)(?= |$)/u,
+        exclude: /чаман|томатн[а-я]* паста|tomato paste|peanut|орехов[а-я]* паста|арахис|мисо|тахин|быстрого приготов|instant/u,
+      },
+      {
+        ingredient: /^(?:лапша (?:для )?рамен[а-я]*|рамен[а-я]*(?: .*)?)$/u,
+        queries: ['лапша для рамена', 'рамен'],
+        match: /^(?:(?:лапша (?:для )?)?рамен[а-я]*|(?:noodles )?ramen|ռամեն)(?= |$)/u,
+        exclude: /доширак|роллтон|дошик|суп лапша|лапша суп|быстрого приготов|instant|со вкусом|приправ|doshirak|rollton/u,
+      },
+      {
+        ingredient: /^(?:коровье )?молоко(?: коровье)?$/u,
+        queries: ['молоко'],
+        match: /^(?:(?:коровье|пастеризованн[а-я]*|ультрапастеризованн[а-я]*) )?(?:молоко|milk|կաթ)(?= |$)/u,
+        exclude: /сгущ|порош|сух[а-я]* молоко|козь|растительн|кокос|овсян|миндал|соев|рисов|фундуч|condensed|powder|goat|coconut|oat|almond|soya?|rice|flavou?r/u,
+      },
+      {
+        ingredient: /^сливки(?: для (?:соуса|готовки))?$/u,
+        queries: ['сливки'],
+        match: /^(?:сливки|cream|սերուցք)(?= |$)/u,
+        exclude: /взбит|аэрозоль|морожен|кокос|растительн|сух[а-я]* сливки|сливки сух[а-я]*|whipped|spray|powder|ice cream|coconut/u,
+      },
+      {
+        ingredient: /^(?:пшеничная мука|мука(?: пшеничная)?)$/u,
+        queries: ['мука', 'мука пшеничная'],
+        match: /^(?:пшеничн[а-я]* мука|мука|(?:wheat )?flour|ալյուր)(?= |$)/u,
+        exclude: /нутов|рисов|овся|греч|кукуруз|ржан|кокос|миндал|льня|блинн|без глютен|(?:^| )б г(?: |$)|(?:chickpea|rice|oat|buckwheat|corn|rye|coconut|almond) flour|gluten free/u,
+      },
+      ...[
+        ['пармезан', 'пармезан|parmesan|parmigiano|պարմեզան'],
+        ['пекорино', 'пекорино|pecorino'],
+        ['грана падано', 'грана падано|grana padano'],
+      ].map(([cheese, labels]) => ({
+        ingredient: new RegExp(`^(?:сыр )?${cheese}$`, 'u'),
+        queries: [cheese],
+        match: new RegExp(`^(?:(?:сыр|cheese|պանիր|тертый|grated) )*(?:${labels})(?= |$)`, 'u'),
+        exclude: /крем сыр|cream cheese|плавлен|processed cheese|сырный продукт|сырный соус|cheese sauce|оливк|olive|сосиск|колбас|sausage/u,
+        grateAtHome: true,
+      })),
+    ];
+    const unrelatedProductTypes = [
+      /(?:^| )(?:шок|шоколад[а-я]*|киндер|kinder|chocolate|շոկոլադ[ա-ֆ]*)(?= |$)|сюрприз|surprise/u,
+      /(?:^| )(?:печенье|вафл[а-я]*|конфет[а-я]*|пирог[а-я]*|торт[а-я]*|кекс[а-я]*|cookies?|cand(?:y|ies)|waffles?|cakes?)(?= |$)/u,
+      /(?:^| )(?:чипс[а-я]*|сухарик[а-я]*|chips|crackers)(?= |$)/u,
+      /(?:^| )(?:жев рез|жевательн[а-я]* резин[а-я]*|жвачк[а-я]*|chewing gum|bubble ?gum)(?= |$)/u,
+      /(?:^| )(?:кукур пал|кукурузн[а-я]* палочк[а-я]*|corn sticks|corn puffs)(?= |$)/u,
+      /(?:^| )(?:хлеб[а-я]*|булочк[а-я]*|bread)(?= |$)/u,
+      /(?:^| )(?:сок[ауи]?|нектар[а-я]*|сироп[а-я]*|juice|nectar|syrup)(?= |$)/u,
+      /(?:^| )(?:пюре|puree|детск[а-я]* питани[а-я]*|baby food)(?= |$)/u,
+      /(?:^| )(?:корм[а-я]*|pet food|cat food|dog food)(?= |$)/u,
+      /(?:посудомоечн|стиральн|моющ[а-я]* средств|косметич|для ванн|шампун|зубн[а-я]* паста|toothpaste|detergent)/u,
+      /(?:^| )(?:свеч[а-я]*|декор[а-я]*|игрушк[а-я]*|муляж[а-я]*|сувенир[а-я]*|candle|candles|toy|toys|decoration)(?= |$)/u,
+      /(?:^| )\d+\s*(?:см|мм|cm|mm)(?= |$)/u,
+      /(?:^| )(?:копчен[а-я]*|подкопчен[а-я]*|smoked)(?= |$)/u,
+      /(?:^| )(?:рассол[а-я]*|маринован[а-я]*|маринад[а-я]*|brine|pickled|marinated)(?= |$)/u,
+      /со вкусом|со вкус[а-я]* |ароматизатор|flavou?red/u,
+    ];
+    const preparationWords = /^(?:терт|натерт|измельчен|нарезан)[а-я]+$/u;
+    const neutralCatalogWords = /^(?:свеж[а-я]+|спел[а-я]+|натуральн[а-я]+|органическ[а-я]+|отборн[а-я]+|fresh|ripe|natural|organic)$/u;
+
+    function storeIngredientKey(item) {
+      const name = catalogText(item.name);
+      return plainBuckwheat.test(name) ? 'buckwheat' : name;
+    }
+    function catalogWordStem(word) {
+      return word.replace(/([а-я]{3,})(?:иями|ами|ями|ыми|ими|ого|ему|ому|ой|ый|ий|ая|яя|ое|ее|ые|ие|ов|ев|ом|ем|ах|ях|[аяеуюыиь])$/u, '$1');
+    }
+    function storeSearchCriteria(item) {
+      const name = catalogText(item.name);
+      const withoutPercent = catalogText(item.name.replace(/\d+(?:[,.]\d+)?\s*%/gu, ''));
+      const baseName = withoutPercent.split(' ').filter(word => !preparationWords.test(word)).join(' ') || name;
+      const rule = productRules.find(rule => rule.ingredient.test(baseName));
+      const words = baseName.split(' ').filter(word => /\p{L}{2}/u.test(word) && !/^(?:и|или|для|со|из|с|в|на|по)$/u.test(word) && !neutralCatalogWords.test(word));
+      const fat = /\d+(?:[,.]\d+)?\s*%/u.exec(item.name)?.[0].replace(/\s/g, '').replace(',', '.');
+      const excluded = unrelatedProductTypes.filter(pattern => !pattern.test(name));
+      return {
+        rule, fat, excluded, terms: words.map(catalogWordStem),
+        queries: rule?.queries ?? [fat || /(?:^| )(?:без|со|в|или)(?: |$)/u.test(baseName) ? item.name : baseName],
+      };
     }
     function storeProductHint(item) {
-      const name = cleanText(item.name);
-      return /(?:пармезан|пекорино|грана падано)/u.test(name) && /(?:терт|натерт)/u.test(name)
+      const {rule} = storeSearchCriteria(item);
+      return rule?.grateAtHome && catalogText(item.name).split(' ').some(word => preparationWords.test(word))
         ? 'Можно взять цельный сыр и натереть дома.'
         : '';
     }
-    function rankStoreProductsForIngredient(item, products) {
-      if (!storeProductHint(item)) return products;
-      const matchingCheese = products.filter(product => {
-        const name = cleanText([product.nameRu, product.nameEn, product.nameArm].filter(Boolean).join(' ')).normalize('NFKC').replace(/[^\p{L}\p{N}\s]+/gu,' ').replace(/\s+/g,' ').trim();
-        return /(?:пармезан|пекорино|грана падано|parmesan|pecorino|grana padano)/u.test(name)
-          && !/(?:сосиск|оливк|крем сыр|cream cheese)/u.test(name);
+    function productCatalogNames(product) {
+      return [product.nameRu, product.nameEn, product.nameArm].filter(Boolean);
+    }
+    function catalogProductIdentity(title, terms) {
+      // Brands between the main product and its qualifiers do not change the identity.
+      const withoutBrands = title.replace(/"([^"]+)"|«([^»]+)»|“([^”]+)”/gu, (quoted, straight, angled, curly) => {
+        const words = catalogText(straight || angled || curly).split(' ').map(catalogWordStem);
+        return words.some(word => terms.includes(word)) ? quoted : ' ';
       });
-      const wholeCheese = matchingCheese.filter(product => {
-        const name = cleanText([product.nameRu, product.nameEn, product.nameArm].filter(Boolean).join(' ')).normalize('NFKC').replace(/[^\p{L}\p{N}\s]+/gu,' ').replace(/\s+/g,' ').trim();
-        return !/(?:терт|натерт|измельчен|стружк|grated|shredded)/u.test(name);
-      });
-      const preparedCheese = matchingCheese.filter(product => !wholeCheese.includes(product));
-      return wholeCheese.length ? [...wholeCheese, ...preparedCheese] : matchingCheese.length ? matchingCheese : products;
+      return catalogText(withoutBrands).split(' ').filter(word => !neutralCatalogWords.test(word));
+    }
+    function matchesProductIdentity(title, terms) {
+      const required = new Set(terms);
+      if (!required.size) return false;
+      for (const word of catalogProductIdentity(title, terms)) {
+        const stem = catalogWordStem(word);
+        if (terms.includes(stem)) required.delete(stem);
+        else if (!/^(?:и|или|для|со|из|с|в|на|по)$/u.test(word)) return false;
+        if (!required.size) return true;
+      }
+      return false;
+    }
+    function matchesStoreIngredient(product, {rule, fat, excluded, terms}) {
+      if (rule?.packagedOnly && product.isKilogram) return false;
+      const rawNames = productCatalogNames(product);
+      const names = rawNames.map(catalogText);
+      const combined = names.join(' ');
+      if (excluded.some(pattern => pattern.test(combined)) || rule?.exclude.test(combined)) return false;
+      if (fat && !rawNames.some(name => (name.match(/\d+(?:[,.]\d+)?\s*%/gu) || [])
+        .some(value => value.replace(/\s/g, '').replace(',', '.') === fat))) return false;
+      // Use the same title that the shopper will see for the positive match.
+      // A different translation may still expose a conflicting product type above.
+      const title = rawNames[0];
+      if (!title) return false;
+      if (rule) return rule.match.test(catalogProductIdentity(title, terms).join(' '));
+      return matchesProductIdentity(title, terms);
     }
     function mergeRecipeIngredients(items) {
       const merged = new Map();
@@ -823,7 +1026,7 @@
       ingredientBox.querySelectorAll('.ingredient-chip').forEach(node => node.remove());
       ingredientKeys.forEach((item, index) => {
         const chip = document.createElement('span'); chip.className = 'ingredient-chip';
-        chip.innerHTML = `${escapeHtml(item.name)} <button type="button" aria-label="Убрать ${escapeHtml(item.name)}" data-remove="${index}">×</button>`;
+        chip.innerHTML = `${escapeHtml(item.name)} <button type="button" aria-label="Убрать ${escapeHtml(item.name)}" data-remove="${index}">${pixelIcon('close')}</button>`;
         ingredientBox.insertBefore(chip, ingredientInput);
       });
     }
@@ -844,64 +1047,138 @@
         .sort((a,b) => pantry.length ? (b.overlap - a.overlap) || (a.missing - b.missing) || (a.time - b.time) : (a.time - b.time));
     }
     function renderCards(list, mode='ideas') {
-      visibleRecipes = list;
       if (!list.length) {
-        recipeGrid.innerHTML = '<div class="empty-state"><b>Пока не нашлось идей</b><p>Попробуй убрать одно из ограничений или выбрать больше времени на готовку.</p></div>';
+        recipeGrid.innerHTML = mode === 'saved'
+          ? '<div class="empty-state"><b>Здесь появятся любимые рецепты</b><p>Нажми на сердечко в карточке, чтобы сохранить рецепт.</p></div>'
+          : '<div class="empty-state"><b>Пока не нашлось идей</b><p>Попробуй убрать одно из ограничений или выбрать больше времени на готовку.</p></div>';
         return;
       }
       recipeGrid.innerHTML = list.map(recipe => {
-        let badge = 'Идея на сегодня';
-        if (mode === 'saved') badge = 'Сохранено';
-        else if (ingredientKeys.length && recipe.overlap) badge = recipe.missing === 0 ? 'Всё уже есть!' : `Подходит · не хватает ${recipe.missing}`;
-        else if (ingredientKeys.length) badge = 'Попробуй этот вариант';
+        let badge = mode === 'ideas' ? 'Идея на сегодня' : '';
+        if (mode === 'search' && recipe.overlap) badge = recipe.missing === 0 ? 'Всё уже есть!' : `Подходит · не хватает ${recipe.missing}`;
         return `<article class="recipe-card">
           <div class="card-art" style="--art:${recipe.art}">
-            <span class="match-badge">${badge}</span>
-            <button class="favorite ${saved.has(recipe.id)?'active':''}" data-favorite="${recipe.id}" aria-label="${saved.has(recipe.id)?'Убрать из':'Добавить в'} сохранённое">${pixelArtSvg('heart','pixel-art')}</button>
-            ${pixelArtSvg(recipe.artKey || 'dinner','recipe-pixel pixel-art')}
+            ${badge ? `<span class="match-badge">${badge}</span>` : ''}
+            <button class="favorite" data-favorite="${recipe.id}" aria-pressed="${saved.has(recipe.id)}" aria-label="Сохранить рецепт">${pixelIcon('heart')}</button>
+            ${pixelIllustration(recipe.artKey || 'dinner','recipe-pixel pixel-art')}
           </div>
           <div class="card-body">
             <div class="card-category">${escapeHtml(recipe.category)}</div>
             <h3 class="card-title">${escapeHtml(recipe.title)}</h3>
             <p class="card-description">${escapeHtml(recipe.description)}</p>
-            <div class="card-meta"><span>${pixelArtSvg('clock','pixel-icon pixel-art')} ${recipe.time} мин</span><span>${pixelArtSvg('sprout','pixel-icon pixel-art')} ${recipe.difficulty}</span><button class="open-recipe" data-open="${recipe.id}">Рецепт&nbsp; →</button></div>
+            <div class="card-meta"><span>${pixelIcon('clock')} ${recipe.time} мин</span><span>${pixelIcon('sprout')} ${recipe.difficulty}</span><button class="open-recipe" data-open="${recipe.id}">Рецепт ${pixelIcon('arrow')}</button></div>
           </div>
         </article>`;
       }).join('');
     }
-    function updateSavedCount() { document.getElementById('savedCount').textContent = saved.size; }
+    function updateSavedCount() {
+      const count = document.getElementById('savedCount');
+      count.textContent = saved.size;
+      count.hidden = saved.size === 0;
+    }
+    function routeFromLocation() {
+      const match = /^#(home|recipes|saved)(?:\/([a-z0-9-]+))?$/u.exec(location.hash);
+      if (match) return {section:match[1], recipeId:match[2]};
+      return {section:location.hash === '#ideas' ? 'recipes' : 'home'};
+    }
+    function activateSection(section) {
+      activeSection = section;
+      for (const link of navigationLinks) {
+        if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+    }
+    function renderSection(section) {
+      activateSection(section);
+      homeView.hidden = section !== 'home';
+      resultsView.hidden = section === 'home';
+      if (section === 'home') return;
+
+      const isSearch = section === 'recipes' && recipeResults !== null;
+      let content;
+      if (section === 'saved') {
+        content = {title:'Сохранённые рецепты', list:recipes.filter(recipe => saved.has(recipe.id)), mode:'saved'};
+      } else if (isSearch) {
+        content = recipeResults;
+      } else {
+        content = {title:'Вкусные идеи', list:recipes, mode:'ideas'};
+      }
+      resultsTitle.textContent = content.title;
+      const caption = document.getElementById('resultsCaption');
+      caption.textContent = content.caption || '';
+      caption.hidden = !content.caption;
+      resetRecipeResults.hidden = !isSearch;
+      renderCards(content.list, content.mode);
+    }
+    function renderLocation(moveFocus = false, restoreScroll = false) {
+      const {section, recipeId} = routeFromLocation();
+      const recipe = recipeId && (sessionRecipes.get(recipeId) || recipes.find(item => item.id === recipeId));
+      let heading;
+      if (recipe) {
+        activateSection(section);
+        homeView.hidden = true;
+        resultsView.hidden = true;
+        recipeDetails.hidden = false;
+        if (currentRecipe?.id !== recipe.id) showRecipe(recipe);
+        heading = document.getElementById('recipeTitle');
+      } else {
+        if (recipeId) history.replaceState(null, '', '#' + section);
+        leaveRecipe();
+        renderSection(section);
+        heading = section === 'home' ? homeTitle : resultsTitle;
+      }
+      if (moveFocus) {
+        heading?.focus({preventScroll:true});
+        window.scrollTo({top:restoreScroll ? (history.state?.soupastaScrollY || 0) : 0, behavior:'instant'});
+      }
+    }
+    function navigateToSection(section, recipeId) {
+      const hash = '#' + section + (recipeId ? '/' + recipeId : '');
+      if (location.hash !== hash) {
+        const fromSection = routeFromLocation();
+        history.replaceState({...history.state, soupastaScrollY:window.scrollY}, '');
+        history.pushState({recipeParent:recipeId && !fromSection.recipeId && fromSection.section === section ? section : null}, '', hash);
+      }
+      renderLocation(true);
+    }
+    function backFromRecipe() {
+      if (history.state?.recipeParent === activeSection) {
+        history.back();
+        return;
+      }
+      history.replaceState(null, '', '#' + activeSection);
+      renderLocation(true);
+    }
     function doSearch() {
-      showingSaved = false;
-      const list = filteredRecipes();
-      document.getElementById('resultsTitle').textContent = ingredientKeys.length ? 'Подходящие рецепты' : 'Вкусные идеи';
-      document.getElementById('resultsKicker').textContent = ingredientKeys.length ? `Нашли идеи для твоих продуктов` : 'Немного вдохновения';
-      document.getElementById('resultsCaption').textContent = ingredientKeys.length ? 'Сначала показываем рецепты, где пригодится больше всего из того, что уже есть.' : 'Несколько простых рецептов, чтобы решить вопрос с ужином.';
-      renderCards(list.slice(0, 6));
-      document.getElementById('ideas').scrollIntoView({behavior:'smooth', block:'start'});
+      recipeResults = {
+        title:'Подходящие рецепты',
+        caption:ingredientKeys.length ? 'Сначала рецепты, в которых пригодится больше твоих продуктов.' : '',
+        list:filteredRecipes().slice(0, 6), mode:'search',
+      };
+      navigateToSection('recipes');
     }
     function surpriseMe() {
-      showingSaved = false;
       const list = filteredRecipes();
       if (!list.length) { doSearch(); return; }
       const pick = list[Math.floor(Math.random() * list.length)];
-      document.getElementById('resultsKicker').textContent = 'Сегодня тебе может понравиться';
-      document.getElementById('resultsTitle').textContent = 'Вот идея!';
-      document.getElementById('resultsCaption').textContent = 'Нажми «Рецепт», чтобы посмотреть ингредиенты и шаги.';
-      renderCards([pick]);
-      document.getElementById('ideas').scrollIntoView({behavior:'smooth', block:'start'});
+      recipeResults = {title:'Вот идея!', list:[pick], mode:'ideas'};
+      navigateToSection('recipes');
     }
-    function toggleFavorite(id) {
+    function toggleFavorite(button) {
+      const id = button.dataset.favorite;
       if (saved.has(id)) saved.delete(id); else saved.add(id);
-      localStorage.setItem('vkusno-saved', JSON.stringify([...saved])); updateSavedCount();
-      if (showingSaved) showSaved(); else renderCards(visibleRecipes, ingredientKeys.length ? 'ideas' : 'ideas');
-    }
-    function showSaved() {
-      showingSaved = true;
-      document.getElementById('resultsKicker').textContent = 'Твои закладки';
-      document.getElementById('resultsTitle').textContent = 'Сохранённые рецепты';
-      document.getElementById('resultsCaption').textContent = 'Идеи, к которым можно вернуться в любой момент.';
-      renderCards(recipes.filter(recipe => saved.has(recipe.id)), 'saved');
-      document.getElementById('ideas').scrollIntoView({behavior:'smooth', block:'start'});
+      localStorage.setItem('vkusno-saved', JSON.stringify([...saved]));
+      updateSavedCount();
+      if (activeSection === 'saved') {
+        const card = button.closest('.recipe-card');
+        const next = card.nextElementSibling?.querySelector('[data-favorite]')
+          || card.previousElementSibling?.querySelector('[data-favorite]');
+        card.remove();
+        if (!next) renderSection('saved');
+        (next || resultsTitle).focus({preventScroll:true});
+      } else {
+        button.setAttribute('aria-pressed', String(saved.has(id)));
+      }
     }
     function promptTitle(raw) {
       let title = raw.trim();
@@ -920,7 +1197,7 @@
     function customRecipe(raw, category, artKey, art, time, description, ingredients, steps) {
       return {
         id:'custom-' + Date.now(), title:promptTitle(raw), category:'РЕЦЕПТ ПО ЗАПРОСУ · ' + category, source:'local',
-        artKey, art, time, difficulty:'Легко', servings:2, vegetarian:false, dairyFree:false, glutenFree:false,
+        ...recipeArtwork(raw, artKey), art, time, difficulty:'Легко', servings:2, vegetarian:false, dairyFree:false, glutenFree:false,
         description, ingredients, steps
       };
     }
@@ -968,6 +1245,28 @@
       }
       return null;
     }
+    function recipeIllustrationKey(title, fallback) {
+      const name = cleanText(title);
+      const pasta = /паст[ауы]|спагетти|макарон|феттуч|пенне|лингвин/u.test(name) && !/томатн[а-я]* паст|арахисов[а-я]* паст/u.test(name);
+      if (pasta && /лосос|семг/u.test(name)) return 'salmon-pasta';
+      const dishes = [
+        [/рамен/u, 'ramen'], [/омлет|яичниц/u, 'omelet'], [/кесадил/u, 'quesadilla'],
+        [/олад[ььи]|панкейк|блин/u, 'pancakes'], [/карри/u, 'curry'], [/суп|борщ/u, 'soup'],
+        [/салат/u, 'salad'], [/сэндвич|бутерброд|тост/u, 'sandwich'], [/торт|пирожн/u, 'cake'],
+        [/греч/u, 'buckwheat'], [/лосос|семг|форел/u, 'salmon'],
+      ];
+      return dishes.find(([pattern]) => pattern.test(name))?.[1] || (pasta ? 'pasta' : fallback);
+    }
+    function recipeArtwork(title, fallback) {
+      const name = catalogText(title);
+      const builtIn = recipes.find(recipe => catalogText(recipe.title) === name);
+      let matched = builtIn?.artKey;
+      if (!matched && /^рамен(?: |$)/u.test(name)) matched = 'ramen';
+      if (!matched && /^(?:паста|спагетти|феттучини|пенне) с (?:лососем|семгой)(?: в сливочном соусе)?$/u.test(name)) {
+        matched = 'salmon-pasta';
+      }
+      return {artKey:matched || recipeIllustrationKey(title, fallback), needsIllustration:!matched};
+    }
     function recipeFromAI(data) {
       const styles = {
         'ЗАВТРАК': ['pancakes','linear-gradient(135deg,#f2d590,#e9b36e)'],
@@ -982,7 +1281,7 @@
         source: data.provider === 'openrouter' ? 'openrouter' : 'gemini',
         title: data.title,
         category: data.category + ' · ' + data.time + ' МИНУТ',
-        artKey,
+        ...recipeArtwork(data.title, artKey),
         art,
         time: data.time,
         difficulty: data.difficulty,
@@ -1002,20 +1301,64 @@
     }
     function openRecipe(id) {
       const selectedRecipe = typeof id === 'object' ? id : recipes.find(recipe => recipe.id === id);
-      currentRecipe = selectedRecipe ? {...selectedRecipe, ingredients:mergeRecipeIngredients(selectedRecipe.ingredients)} : null;
+      if (!selectedRecipe) return;
+      if (!recipes.includes(selectedRecipe)) sessionRecipes.set(selectedRecipe.id, selectedRecipe);
+      navigateToSection(activeSection, selectedRecipe.id);
+    }
+    function leaveRecipe() {
+      recipeDetails.hidden = true;
+      if (!currentRecipe) return;
+      resetDishIllustration();
+      resetStoreProducts();
+      currentRecipe = null;
+      recipeDetails.replaceChildren();
+    }
+    function showRecipe(selectedRecipe) {
+      resetDishIllustration();
+      currentRecipe = {...selectedRecipe, ingredients:mergeRecipeIngredients(selectedRecipe.ingredients)};
       currentServings = Number(document.getElementById('servingsSelect').value) || 2;
-      store.productsByKey = {};
-      store.selections = {};
-      store.searchStarted = false;
+      resetStoreProducts();
       store.message = '';
       store.messageType = '';
-      renderModal(); dialog.showModal();
+      renderRecipePage();
+      showDishIllustration(currentRecipe);
       if (store.connected && missingRecipeIngredients().length) searchStoreProducts();
     }
-    function renderModalBase() {
-      if (!currentRecipe) return;
+    function resetDishIllustration() {
+      dishImageRequest?.abort();
+      dishImageRequest = null;
+      if (dishImageUrl) URL.revokeObjectURL(dishImageUrl);
+      dishImageUrl = '';
+    }
+    function renderDishIllustration(recipe) {
+      if (!dishImageUrl) return pixelIllustration(recipe.artKey || 'dinner','recipe-pixel pixel-art');
+      return `<img class="recipe-pixel pixel-art generated-dish-illustration" src="${escapeHtml(dishImageUrl)}" alt="">`;
+    }
+    async function showDishIllustration(recipe) {
+      if (!dishImageAvailable || !recipe.needsIllustration) return;
+      const request = new AbortController();
+      dishImageRequest = request;
+      try {
+        const response = await fetch('/api/recipes/illustration', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json', 'X-App-Token':API_TOKEN},
+          body: JSON.stringify({title:recipe.title, ingredients:recipe.ingredients.slice(0, 8).map(item => item.name)}),
+          signal: request.signal,
+        });
+        if (!response.ok || response.headers.get('Content-Type') !== 'image/jpeg') return;
+        const blob = await response.blob();
+        if (dishImageRequest !== request || currentRecipe !== recipe || recipeDetails.hidden || !blob.size) return;
+        dishImageUrl = URL.createObjectURL(blob);
+        const frame = recipeDetails.querySelector('[data-dish-illustration]');
+        if (frame) frame.innerHTML = renderDishIllustration(recipe);
+      } catch {
+        // The placeholder remains visible if the request is cancelled or unavailable.
+      } finally {
+        if (dishImageRequest === request) dishImageRequest = null;
+      }
+    }
+    function renderRecipeBase() {
       const scale = currentServings / currentRecipe.servings;
-      const pantry = new Set(ingredientKeys.map(item => item.key));
       const shoppingItems = missingRecipeIngredients();
       const shoppingCopy = shoppingItems.length
         ? `Не хватает: ${shoppingItems.map(item => item.name.toLowerCase()).join(', ')}.`
@@ -1024,29 +1367,32 @@
         ? 'Создан Gemini'
         : currentRecipe.source === 'openrouter' ? 'Бесплатная модель OpenRouter'
           : currentRecipe.source === 'local' ? 'Встроенный рецепт' : 'Готовый рецепт приложения';
-      document.getElementById('modalContent').innerHTML = `
-        <div class="modal-art" style="--art:${currentRecipe.art}"><button class="modal-close" aria-label="Закрыть">×</button>${pixelArtSvg(currentRecipe.artKey || 'dinner','recipe-pixel pixel-art')}</div>
-        <div class="modal-content">
+      recipeDetails.innerHTML = `
+        <button type="button" class="store-action recipe-back" data-recipe-back>${pixelIcon('arrow')} Назад</button>
+        <article class="recipe-sheet">
+        <div class="recipe-cover" style="--art:${currentRecipe.art}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
+        <div class="recipe-body">
           <div class="card-category">${escapeHtml(currentRecipe.category)} · ${escapeHtml(currentRecipe.difficulty)}</div>
           <div class="recipe-origin" data-origin="${currentRecipe.source || 'local'}">${recipeOrigin}</div>
-          <h2 class="modal-title" id="modalTitle">${escapeHtml(currentRecipe.title)}</h2>
-          <p class="modal-description">${escapeHtml(currentRecipe.description)}</p>
-          <div class="servings-row"><span>Порции</span><span class="serving-control"><button data-serve="-1" aria-label="Меньше порций">−</button><b>${currentServings}</b><button data-serve="1" aria-label="Больше порций">+</button></span></div>
-          <div class="modal-columns"><section><h3>Ингредиенты</h3><ul class="ingredient-list">${currentRecipe.ingredients.map(item=>`<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatAmount(item.amount,item.unit,scale))}</span></li>`).join('')}</ul></section>
+          <h1 class="recipe-title" id="recipeTitle" tabindex="-1">${escapeHtml(currentRecipe.title)}</h1>
+          <p class="recipe-description">${escapeHtml(currentRecipe.description)}</p>
+          <div class="servings-row"><span>Порции</span><span class="serving-control"><button data-serve="-1" aria-label="Меньше порций">${pixelIcon('minus')}</button><b>${currentServings}</b><button data-serve="1" aria-label="Больше порций">${pixelIcon('plus')}</button></span></div>
+          <div class="recipe-columns"><section><h3>Ингредиенты</h3><ul class="ingredient-list">${currentRecipe.ingredients.map(item=>`<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatAmount(item.amount,item.unit,scale))}</span></li>`).join('')}</ul></section>
             <section><h3>Как приготовить</h3><ol class="steps">${currentRecipe.steps.map(step=>`<li>${escapeHtml(step)}</li>`).join('')}</ol></section></div>
           <section class="shopping-box" aria-label="Список покупок">
             <div><span class="shopping-eyebrow">Yerevan City · каталог магазина</span><h3>Список покупок</h3><p class="shopping-copy">${escapeHtml(shoppingCopy)}</p></div>
-            <a class="store-link" href="https://yerevan-city.am/shop/categories" target="_blank" rel="noopener noreferrer">Открыть каталог ↗</a>
+            <a class="store-link" href="https://yerevan-city.am/shop/categories" target="_blank" rel="noopener noreferrer">Открыть каталог ${pixelIcon('external')}</a>
             <small class="shopping-note">Ссылка ведёт в официальный каталог: введи недостающий продукт в поиск магазина, чтобы увидеть актуальные товары и цены.</small>
           </section>
-        </div>`;
+        </div></article>`;
     }
 
-    function apiPost(path, body) {
+    function apiPost(path, body, signal) {
       return fetch(path, {
         method: 'POST',
         headers: {'Content-Type':'application/json', 'X-App-Token':API_TOKEN},
-        body: JSON.stringify(body || {})
+        body: JSON.stringify(body || {}),
+        signal,
       }).then(async response => {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -1060,6 +1406,13 @@
     function storeMoney(value) {
       const amount = Number(value);
       return (Number.isFinite(amount) ? new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format(amount) : '—') + ' ֏';
+    }
+    function resetStoreProducts() {
+      store.searchRequest?.abort();
+      store.searchRequest = null;
+      store.productsByKey = {};
+      store.selections = {};
+      store.searchStarted = false;
     }
     function storeAddressLabel(address) {
       return [address.title, address.street, address.city].filter(Boolean).join(' · ') || ('Адрес ' + address.id);
@@ -1082,7 +1435,7 @@
       });
     }
     function renderStorePanel() {
-      const box = document.querySelector('.shopping-box');
+      const box = recipeDetails.querySelector('.shopping-box');
       if (!box) return;
       const missing = missingRecipeIngredients();
       const status = store.connected ? 'Магазин подключён' : 'Магазин ещё не подключён';
@@ -1100,16 +1453,16 @@
       } else {
         const addresses = store.addresses.map(address => '<option value="' + escapeHtml(address.id) + '" ' + (String(address.id) === String(store.addressId) ? 'selected' : '') + '>' + escapeHtml(storeAddressLabel(address)) + '</option>').join('');
         html += '<div class="store-connected"><div class="store-address-row"><label>Адрес для проверки наличия<select class="store-address-select" data-store-address>' + addresses + '</select></label><button class="store-action" type="button" data-store-refresh-cart ' + (!store.addressId ? 'disabled' : '') + '>Показать корзину</button></div>';
-        if (!store.addresses.length) html += '<p class="store-message error">Добавь адрес в своём аккаунте магазина, затем нажми «Подключить магазин» ещё раз.</p><a class="store-action" href="https://yerevan-city.am" target="_blank" rel="noopener noreferrer">Открыть Yerevan City ↗</a>';
-        if (missing.length) html += '<button class="store-action primary-small" type="button" data-store-search ' + (store.searching ? 'disabled' : '') + '>' + (store.searching ? 'Ищем товары…' : (store.searchStarted ? 'Обновить варианты товаров' : 'Найти варианты товаров')) + '</button>';
-        if (store.searchStarted) html += '<div class="store-product-groups">' + missing.map(item => renderStoreProductGroup(item)).join('') + '</div>';
+        if (!store.addresses.length) html += '<p class="store-message error">Добавь адрес в своём аккаунте магазина, затем нажми «Подключить магазин» ещё раз.</p><a class="store-action" href="https://yerevan-city.am" target="_blank" rel="noopener noreferrer">Открыть Yerevan City ' + pixelIcon('external') + '</a>';
+        if (missing.length) html += '<button class="store-action primary-small" type="button" data-store-search ' + (store.searchRequest ? 'disabled' : '') + '>' + (store.searchRequest ? 'Ищем товары…' : (store.searchStarted ? 'Обновить варианты товаров' : 'Найти варианты товаров')) + '</button>';
+        if (store.searchStarted && !store.searchRequest) html += '<div class="store-product-groups">' + missing.map(item => renderStoreProductGroup(item)).join('') + '</div>';
         const selectedCount = Object.keys(store.selections).length;
         if (selectedCount) html += '<button class="store-action primary-small" type="button" data-store-add ' + (store.adding || !store.addressId ? 'disabled' : '') + '>' + (store.adding ? 'Добавляем…' : 'Добавить выбранное (' + selectedCount + ') в корзину') + '</button>';
         html += renderStoreCart();
         html += '</div>';
       }
       html += '<p class="store-message ' + escapeHtml(store.messageType) + '" role="status">' + escapeHtml(store.message) + '</p>';
-      html += '<small class="shopping-note">Показываем до трёх вариантов на продукт. Наличие и итоговую стоимость магазин проверяет по выбранному адресу. Заказ и оплата здесь не выполняются.</small>';
+      html += '<small class="shopping-note">Показываем до трёх подходящих вариантов и сравниваем стоимость покупки с учётом упаковок и веса. Наличие и итоговую стоимость магазин проверяет по адресу.</small>';
       box.innerHTML = html;
       box.querySelectorAll('.store-product-photo').forEach(image => image.addEventListener('error', () => {
         const fallback = image.nextElementSibling;
@@ -1123,14 +1476,17 @@
       const hint = storeProductHint(item);
       let html = '<section class="store-product-group"><h4 class="store-product-title"><span>' + escapeHtml(item.name) + '</span><small>' + escapeHtml(formatAmount(item.amount,item.unit,currentServings/currentRecipe.servings)) + '</small></h4>';
       if (hint) html += '<p class="store-product-hint">' + escapeHtml(hint) + '</p>';
+      if (products.some(product => product.estimatedFromPieces)) {
+        html += '<p class="store-product-hint">Вес рассчитан примерно с учётом минимума магазина.</p>';
+      }
       if (!products.length) {
         html += '<p class="store-message">' + (store.searchStarted ? 'Подходящих вариантов пока не найдено.' : 'Нажми «Найти варианты товаров».') + '</p></section>';
         return html;
       }
-      const cards = products.slice(0,3).map(product => {
+      const cards = products.map(product => {
         const selected = store.selections[ingredientKey];
         const chosen = selected && String(selected.product.id) === String(product.id);
-        const defaultQty = storeQuantityDefault(product, item);
+        const defaultQty = product.purchaseQuantity;
         const quantity = chosen ? selected.quantity : defaultQty;
         const name = product.nameRu || product.nameEn || product.nameArm || ('Товар ' + product.id);
         const icon = storeProductIcon(item.key);
@@ -1139,24 +1495,97 @@
           : '<span class="store-product-fallback">' + icon + '</span>';
         const priceUnit = product.isKilogram ? 'за кг' : 'за упаковку';
         const detail = product.isKilogram
-          ? 'Вес в граммах · минимум ' + (Number(product.minimumWeight) || 100) + ' г, шаг ' + (Number(product.weightStep) || 50) + ' г'
-          : 'Упаковка · количество штук';
-        let card = '<article class="store-product ' + (chosen ? 'selected' : '') + '"><div class="store-product-image" aria-hidden="true">' + image + '</div><div class="store-product-copy"><p class="store-product-name">' + escapeHtml(name) + '</p><p class="store-product-price">' + storeMoney(product.price) + ' <small>' + priceUnit + '</small>' + (Number(product.discountPercent) > 0 ? ' <small>−' + escapeHtml(product.discountPercent) + '%</small>' : '') + '</p><p class="store-product-detail">' + escapeHtml(detail) + '</p></div><div class="store-product-controls"><input class="product-quantity" type="number" inputmode="numeric" min="' + (product.isKilogram ? (Number(product.minimumWeight)||100) : 1) + '" step="' + (product.isKilogram ? (Number(product.weightStep)||50) : 1) + '" value="' + escapeHtml(quantity) + '" aria-label="' + (product.isKilogram ? 'Вес в граммах' : 'Количество упаковок') + '" data-store-quantity data-ingredient-key="' + escapeHtml(ingredientKey) + '" data-product-id="' + escapeHtml(product.id) + '"><button class="store-select-product" type="button" data-store-select data-ingredient-key="' + escapeHtml(ingredientKey) + '" data-product-id="' + escapeHtml(product.id) + '">' + (chosen ? 'Выбрано ✓' : 'Выбрать') + '</button></div></article>';
-        return card;
+          ? `Вес в граммах · минимум ${storeMinimum(product)} г, шаг ${storeStep(product)} г`
+          : product.knownQuantity ? 'Количество упаковок' : 'Проверь размер упаковки';
+        return `<article class="store-product ${chosen ? 'selected' : ''}">
+          <div class="store-product-image" aria-hidden="true">${image}</div>
+          <div class="store-product-copy">
+            <p class="store-product-name">${escapeHtml(name)}</p>
+            <p class="store-product-price">${storeMoney(product.price)} <small>${priceUnit}</small>${Number(product.discountPercent) > 0 ? ` <small>−${escapeHtml(product.discountPercent)}%</small>` : ''}</p>
+            <p class="store-product-detail">${escapeHtml(detail)}</p>
+            <p class="store-product-detail" data-store-estimate>${escapeHtml(storePurchaseLabel(product, quantity))}</p>
+          </div>
+          <div class="store-product-controls">
+            <input class="product-quantity" type="number" inputmode="numeric" min="${storeMinimum(product)}" step="${storeStep(product)}" value="${escapeHtml(quantity)}" aria-label="${product.isKilogram ? 'Вес в граммах' : 'Количество упаковок'}" data-store-quantity data-ingredient-key="${escapeHtml(ingredientKey)}" data-product-id="${escapeHtml(product.id)}">
+            <button class="store-select-product" type="button" data-store-select data-ingredient-key="${escapeHtml(ingredientKey)}" data-product-id="${escapeHtml(product.id)}">${chosen ? 'Выбрано ' + pixelIcon('check') : 'Выбрать'}</button>
+          </div>
+        </article>`;
       }).join('');
       html += '<div class="store-product-grid">' + cards + '</div></section>';
       return html;
     }
     function storeProductIcon(key) {
-      const icons = { pasta:'pasta', salmon:'salmon', trout:'salmon', chicken:'chicken', shrimp:'shrimp', cream:'milk', coconutMilk:'milk', cheese:'cheese', lemon:'lemon', garlic:'garlic', greens:'greens', mushroom:'mushroom', rice:'rice', potato:'potato', tomato:'tomato', carrot:'carrot', onion:'onion', cucumber:'cucumber', pepper:'pepper', oil:'oil', egg:'egg', eggs:'egg' };
-      return pixelArtSvg(icons[key] || 'basket','pixel-art');
+      const icons = { shrimp:'shrimp', milk:'milk', cream:'milk', coconutMilk:'milk', cheese:'cheese', lemon:'lemon', garlic:'garlic', greens:'greens', mushroom:'mushroom', potato:'potato', tomato:'tomato', carrot:'carrot', onion:'onion', cucumber:'cucumber', pepper:'pepper', oil:'oil', banana:'banana', egg:'egg', eggs:'egg' };
+      return pixelIllustration(icons[key] || 'basket','pixel-art');
     }
-    function storeQuantityDefault(product, item) {
-      if (!product.isKilogram) return 1;
-      const minimum = Number(product.minimumWeight) || 100;
-      const step = Number(product.weightStep) || 50;
-      const wanted = Math.round(item.amount * currentServings / currentRecipe.servings);
-      return minimum + Math.ceil(Math.max(0, wanted - minimum) / step) * step;
+    function storeMinimum(product) {
+      return product.isKilogram ? Number(product.minimumWeight) || 100 : 1;
+    }
+    function storeStep(product) {
+      return product.isKilogram ? Number(product.weightStep) || 50 : 1;
+    }
+    function roundPurchaseQuantity(product, wanted) {
+      const minimum = storeMinimum(product);
+      const step = storeStep(product);
+      return minimum + Math.ceil(Math.max(0, wanted - minimum) / step - 1e-9) * step;
+    }
+    function storeMeasure(unit, amount) {
+      const name = catalogText(unit);
+      if (/^(?:кг|kg|կգ|килограмм[а-я]*)$/u.test(name)) return {type:'weight', amount:amount * 1000};
+      if (/^(?:г|гр|g|գ|գր|грамм[а-я]*)$/u.test(name)) return {type:'weight', amount};
+      if (/^(?:л|l|լ|литр[а-я]*)$/u.test(name)) return {type:'volume', amount:amount * 1000};
+      if (/^(?:мл|ml|մլ|миллилитр[а-я]*)$/u.test(name)) return {type:'volume', amount};
+      if (/^(?:шт|штук[а-я]*|pcs?|pieces?|eggs?|հատ)$/u.test(name)) return {type:'count', amount};
+      return null;
+    }
+    function storePackSize(product, type) {
+      const units = 'миллилитр[а-я]*|килограмм[а-я]*|грамм[а-я]*|литр[а-я]*|штук[а-я]*|pieces?|eggs?|կգ|գր|մլ|հատ|kg|ml|pcs?|кг|гр|мл|шт|[gгlлգլ]';
+      const size = `(\\d+(?:[,.]\\d+)?)\\s*(${units})(?=[xх]\\s*\\d|[^\\p{L}]|$)`;
+      const pattern = new RegExp(`(?<![\\d\\p{L}])(?:(\\d+)\\s*[xх×*]\\s*)?${size}(?:\\.?\\s*[xх×*]\\s*(\\d+))?`, 'giu');
+      for (const name of productCatalogNames(product)) {
+        for (const [, before, value, unit, after] of name.normalize('NFKC').matchAll(pattern)) {
+          const measure = storeMeasure(unit, Number(value.replace(',', '.')) * Number(before || after || 1));
+          if (measure?.type === type && measure.amount > 0) return measure.amount;
+        }
+      }
+      return null;
+    }
+    function storePurchaseFor(product, wanted, gramsPerPiece) {
+      if (!wanted) return {quantity:storeMinimum(product), known:true};
+      const estimatedWeight = wanted.type === 'count' && gramsPerPiece ? wanted.amount * gramsPerPiece : null;
+      if (product.isKilogram) {
+        const weight = wanted.type === 'weight' ? wanted.amount : estimatedWeight;
+        return {
+          quantity:weight === null ? storeMinimum(product) : roundPurchaseQuantity(product, weight),
+          known:weight !== null,
+          estimatedFromPieces:estimatedWeight !== null,
+        };
+      }
+      const packSize = storePackSize(product, wanted.type);
+      const packWeight = !packSize && estimatedWeight !== null ? storePackSize(product, 'weight') : null;
+      const requiredPacks = packSize ? wanted.amount / packSize : packWeight ? estimatedWeight / packWeight : 1;
+      return {
+        quantity:roundPurchaseQuantity(product, requiredPacks),
+        known:packSize !== null || packWeight !== null || (wanted.type === 'count' && wanted.amount <= 1),
+        estimatedFromPieces:packWeight !== null,
+      };
+    }
+    function storePurchaseCost(product, quantity) {
+      return Number(product.price) * (product.isKilogram ? quantity / 1000 : quantity);
+    }
+    function storePurchaseLabel(product, quantity) {
+      const amount = product.isKilogram ? `${quantity} г` : `${quantity} уп.`;
+      return `За ${amount} · ${storeMoney(storePurchaseCost(product, quantity))}`;
+    }
+    function rankStoreProductsForIngredient(criteria, products, wanted) {
+      return products
+        .filter(product => Number.isFinite(Number(product.price)) && Number(product.price) > 0 && matchesStoreIngredient(product, criteria))
+        .map(product => {
+          const purchase = storePurchaseFor(product, wanted, criteria.rule?.gramsPerPiece);
+          return {...product, purchaseQuantity:purchase.quantity, knownQuantity:purchase.known, estimatedFromPieces:purchase.estimatedFromPieces};
+        })
+        .sort((a, b) => Number(b.knownQuantity) - Number(a.knownQuantity)
+          || storePurchaseCost(a, a.purchaseQuantity) - storePurchaseCost(b, b.purchaseQuantity));
     }
     function renderStoreCart() {
       if (!store.cart) return '';
@@ -1199,60 +1628,90 @@
       }
     }
     async function refreshCart(render = true) {
-      if (!store.addressId) return;
+      const addressId = store.addressId;
+      const recipe = currentRecipe;
+      if (!addressId) return;
       store.cartLoading = true;
       if (render) renderStorePanel();
       try {
-        store.cart = await apiPost('/api/cart/get', {addressId:store.addressId});
+        const cart = await apiPost('/api/cart/get', {addressId});
+        if (store.addressId !== addressId) return;
+        store.cart = cart;
+        if (currentRecipe !== recipe) return;
         store.message = store.cart.removedMissing?.length
           ? 'Недоступные по адресу позиции удалены из корзины: ' + store.cart.removedMissing.join(', ') + '.'
           : 'Корзина обновлена. Сумма зависит от наличия по адресу.';
         store.messageType = 'success';
       } catch (error) {
-        store.message = error.message;
-        store.messageType = 'error';
+        if (currentRecipe === recipe && store.addressId === addressId) {
+          store.message = error.message;
+          store.messageType = 'error';
+        }
       } finally {
         store.cartLoading = false;
         renderStorePanel();
       }
     }
+    async function fetchStoreProductOptions(item, scale, signal) {
+      const criteria = storeSearchCriteria(item);
+      const wanted = storeMeasure(item.unit, item.amount * scale);
+      const candidates = new Map();
+      let matches = [];
+      let searchError;
+      for (const query of criteria.queries) {
+        for (let page = 1; page <= 2 && !signal.aborted; page += 1) {
+          try {
+            const result = await apiPost('/api/products/search', {query, page}, signal);
+            for (const product of Array.isArray(result.products) ? result.products : []) {
+              if (product?.id != null) candidates.set(String(product.id), product);
+            }
+            if (!(Number(result.pageCount) > page)) break;
+          } catch (error) {
+            searchError = error.message;
+            break;
+          }
+        }
+        matches = rankStoreProductsForIngredient(criteria, [...candidates.values()], wanted);
+        if (signal.aborted || matches.filter(product => product.knownQuantity).length >= 3) break;
+      }
+      return [storeIngredientKey(item), matches.slice(0, 3), matches.length ? undefined : searchError];
+    }
     async function searchStoreProducts() {
-      store.searching = true;
+      if (!currentRecipe) return;
+      resetStoreProducts();
+      const request = new AbortController();
+      store.searchRequest = request;
       store.searchStarted = true;
+      const scale = currentServings / currentRecipe.servings;
+      const missing = missingRecipeIngredients();
       store.message = 'Ищем варианты для ингредиентов рецепта…';
       store.messageType = '';
       renderStorePanel();
-      const missing = missingRecipeIngredients();
-      const results = await Promise.all(missing.map(async item => {
-        try {
-          const result = await apiPost('/api/products/search', {query:storeSearchQuery(item)});
-          const products = Array.isArray(result.products) ? result.products : [];
-          const uniqueProducts = [...new Map(products.filter(product => product?.id != null).map(product => [String(product.id), product])).values()];
-          return [storeIngredientKey(item), rankStoreProductsForIngredient(item, uniqueProducts).slice(0,3)];
-        } catch (error) {
-          return [storeIngredientKey(item), [], error.message];
-        }
-      }));
+      const results = await Promise.all(missing.map(item => fetchStoreProductOptions(item, scale, request.signal)));
+      if (store.searchRequest !== request) return;
       store.productsByKey = Object.fromEntries(results.map(([key, products]) => [key, products]));
-      store.selections = {};
-      store.searching = false;
-      const failures = results.filter(([, , error]) => error).length;
-      store.message = failures ? 'Часть поисковых запросов не удалась. ' + results.find(([, , error]) => error)?.[2] : 'Выбери один из вариантов для каждого продукта, который хочешь купить.';
-      store.messageType = failures ? 'error' : 'success';
+      store.searchRequest = null;
+      const failure = results.find(([, , error]) => error);
+      const hasOptions = results.some(([, products]) => products.length);
+      store.message = failure ? 'Часть поисковых запросов не удалась. ' + failure[2]
+        : hasOptions ? 'Выбери, какие товары добавить в корзину.' : 'Подходящих товаров по этому рецепту не найдено.';
+      store.messageType = failure ? 'error' : '';
       renderStorePanel();
     }
     async function addSelectedToCart() {
-      const selections = Object.entries(store.selections);
-      if (!store.addressId || !selections.length) return;
+      const addressId = store.addressId;
+      const recipe = currentRecipe;
+      const selections = Object.values(store.selections);
+      if (store.adding || !addressId || !selections.length) return;
       store.adding = true;
       store.message = 'Добавляем выбранные товары…';
       store.messageType = '';
       renderStorePanel();
       let added = 0;
       const issues = [];
-      for (const [, selection] of selections) {
+      for (const selection of selections) {
         const product = selection.product;
-        const payload = {productId:product.id, addressId:store.addressId};
+        const payload = {productId:product.id, addressId};
         if (product.isKilogram) payload.grams = Number(selection.quantity);
         else payload.count = Number(selection.quantity);
         try {
@@ -1263,6 +1722,11 @@
         }
       }
       store.adding = false;
+      if (currentRecipe !== recipe || store.addressId !== addressId) {
+        if (store.addressId === addressId) store.cart = null;
+        renderStorePanel();
+        return;
+      }
       store.message = added ? ('Добавлено товаров: ' + added + (issues.length ? '. ' + issues.join(' ') : '.')) : (issues.join(' ') || 'Не удалось добавить товары.');
       store.messageType = issues.length ? 'error' : 'success';
       await refreshCart(false);
@@ -1278,9 +1742,14 @@
       }
       renderStorePanel();
     }
-    function renderModal() {
-      renderModalBase();
+    function renderRecipePage() {
+      renderRecipeBase();
       renderStorePanel();
+    }
+    function showPreparedRecipe(recipe) {
+      preparedRecipe = recipe;
+      openPreparedRecipe.hidden = false;
+      if (activeSection === 'home' && !currentRecipe) openRecipe(recipe);
     }
 
     ingredientInput.addEventListener('keydown', event => {
@@ -1296,8 +1765,11 @@
       const raw = dishPromptInput.value.trim();
       if (!raw) return;
       const submitButton = dishPromptForm.querySelector('button[type="submit"]');
+      if (submitButton.disabled) return;
+      const submitLabel = submitButton.querySelector('[data-submit-label]');
+      const diets = activeDiets();
       submitButton.disabled = true;
-      submitButton.textContent = 'Нейросеть готовит…';
+      submitLabel.textContent = 'Нейросеть готовит…';
       dishPromptMessage.classList.remove('error');
       dishPromptMessage.textContent = 'Составляю рецепт…';
       try {
@@ -1305,53 +1777,64 @@
           dish: raw,
           servings: Number(document.getElementById('servingsSelect').value) || 2,
           pantry: ingredientKeys.map(item => item.name),
-          diets: activeDiets()
+          diets
         });
         dishPromptMessage.textContent = data.provider === 'openrouter'
           ? 'Бесплатная модель OpenRouter составила рецепт. Теперь можно подобрать товары для корзины.'
           : 'Gemini составил рецепт. Теперь можно подобрать товары для корзины.';
-        showingSaved = false;
-        openRecipe(recipeFromAI(data));
+        showPreparedRecipe(recipeFromAI(data));
       } catch (error) {
         const fallback = generateRecipeFromDish(raw);
-        const fallbackMatchesDiets = fallback && activeDiets().every(diet => fallback[diet] === true);
+        const fallbackMatchesDiets = fallback && diets.every(diet => fallback[diet] === true);
         if (fallbackMatchesDiets) {
           dishPromptMessage.textContent = `Нейросеть не ответила: ${error.message} Показал встроенный рецепт; его продукты можно подобрать в магазине.`;
-          showingSaved = false;
-          openRecipe(fallback);
+          showPreparedRecipe(fallback);
         } else {
           dishPromptMessage.textContent = error.message;
           dishPromptMessage.classList.add('error');
         }
       } finally {
         submitButton.disabled = false;
-        submitButton.textContent = 'Собрать рецепт';
+        submitLabel.textContent = 'Собрать рецепт';
       }
     });
+    openPreparedRecipe.addEventListener('click', () => { if (preparedRecipe) openRecipe(preparedRecipe); });
     dishPromptInput.addEventListener('input', () => {
       dishPromptMessage.textContent = '';
       dishPromptMessage.classList.remove('error');
     });
     document.getElementById('randomButton').addEventListener('click', surpriseMe);
-    document.getElementById('savedButton').addEventListener('click', showSaved);
-    document.getElementById('allRecipesButton').addEventListener('click', () => { showingSaved=false; doSearch(); });
+    document.querySelectorAll('a[data-section]').forEach(link => {
+      link.addEventListener('click', event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navigateToSection(link.dataset.section);
+      });
+    });
+    window.addEventListener('hashchange', () => renderLocation(true, true));
+    resetRecipeResults.addEventListener('click', () => {
+      recipeResults = null;
+      navigateToSection('recipes');
+    });
     recipeGrid.addEventListener('click', event => {
       const favorite = event.target.closest('[data-favorite]');
       const open = event.target.closest('[data-open]');
-      if (favorite) toggleFavorite(favorite.dataset.favorite);
+      if (favorite) toggleFavorite(favorite);
       if (open) openRecipe(open.dataset.open);
     });
-    document.getElementById('modalContent').addEventListener('click', event => {
-      if (event.target.closest('.modal-close')) dialog.close();
+    recipeDetails.addEventListener('click', event => {
+      if (event.target.closest('[data-recipe-back]')) {
+        backFromRecipe();
+        return;
+      }
       const serve = event.target.closest('[data-serve]');
       if (serve) {
         currentServings = Math.max(1, Math.min(12, currentServings + Number(serve.dataset.serve)));
-        store.productsByKey = {};
-        store.selections = {};
-        store.searchStarted = false;
+        resetStoreProducts();
         store.message = 'Количество порций изменено. Найди товары заново для нового списка.';
         store.messageType = '';
-        renderModal();
+        renderRecipePage();
+        recipeDetails.querySelector('[data-serve="' + serve.dataset.serve + '"]')?.focus({preventScroll:true});
       }
       if (event.target.closest('[data-store-connect]')) connectStore();
       if (event.target.closest('[data-store-login-back]')) { store.loginStep = 'phone'; store.message = ''; store.messageType = ''; renderStorePanel(); }
@@ -1363,15 +1846,17 @@
         const key = selectProduct.dataset.ingredientKey;
         const id = selectProduct.dataset.productId;
         const product = (store.productsByKey[key] || []).find(item => String(item.id) === String(id));
-        const input = [...document.querySelectorAll('[data-store-quantity]')].find(item => item.dataset.ingredientKey === key && item.dataset.productId === id);
-        const ingredient = currentRecipe.ingredients.find(item => storeIngredientKey(item) === key);
-        if (product) store.selections[key] = {product, quantity:Number(input?.value) || storeQuantityDefault(product, ingredient)};
+        const input = [...recipeDetails.querySelectorAll('[data-store-quantity]')].find(item => item.dataset.ingredientKey === key && item.dataset.productId === id);
+        if (product) {
+          const wanted = Number(input?.value) || product.purchaseQuantity;
+          store.selections[key] = {product, quantity:roundPurchaseQuantity(product, wanted)};
+        }
         renderStorePanel();
       }
       const removeItem = event.target.closest('[data-store-remove]');
       if (removeItem) removeStoreCartItem(removeItem.dataset.storeRemove);
     });
-    document.getElementById('modalContent').addEventListener('change', event => {
+    recipeDetails.addEventListener('change', event => {
       if (event.target.matches('[data-store-address]')) {
         store.addressId = event.target.value;
         store.cart = null;
@@ -1381,18 +1866,18 @@
       }
       if (event.target.matches('[data-store-quantity]')) {
         const key = event.target.dataset.ingredientKey;
+        const id = event.target.dataset.productId;
+        const product = (store.productsByKey[key] || []).find(item => String(item.id) === id);
+        if (!product) return;
+        const quantity = roundPurchaseQuantity(product, Number(event.target.value) || product.purchaseQuantity);
+        event.target.value = quantity;
+        const estimate = event.target.closest('.store-product')?.querySelector('[data-store-estimate]');
+        if (estimate) estimate.textContent = storePurchaseLabel(product, quantity);
         const selection = store.selections[key];
-        if (selection && String(selection.product.id) === event.target.dataset.productId) {
-          const product = selection.product;
-          const minimum = product.isKilogram ? (Number(product.minimumWeight)||100) : 1;
-          const step = product.isKilogram ? (Number(product.weightStep)||50) : 1;
-          const quantity = minimum + Math.ceil(Math.max(0, (Number(event.target.value)||minimum)-minimum)/step)*step;
-          event.target.value = quantity;
-          selection.quantity = quantity;
-        }
+        if (selection && String(selection.product.id) === id) selection.quantity = quantity;
       }
     });
-    document.getElementById('modalContent').addEventListener('submit', async event => {
+    recipeDetails.addEventListener('submit', async event => {
       if (event.target.id === 'storePhoneForm') {
         event.preventDefault();
         const phone = String(new FormData(event.target).get('phone') || '').trim();
@@ -1424,9 +1909,8 @@
         }
       }
     });
-    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
     updateSavedCount();
-    renderCards(filteredRecipes().slice(0, 3));
+    renderLocation();
   </script>
 </body>
 </html>

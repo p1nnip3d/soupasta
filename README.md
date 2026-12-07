@@ -13,6 +13,16 @@
 
 Приложение сначала использует бесплатный маршрут OpenRouter `openrouter/free`; Gemini можно добавить как резерв через `GEMINI_API_KEY`. Ключи остаются только на сервере. Несколько посетителей используют общий лимит этого ключа.
 
+## Иллюстрации для новых блюд
+
+Если для блюда есть подходящая картинка SouPasta, она открывается сразу. Для остальных блюд можно настроить [FLUX.1 schnell в Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/). Пока картинка готовится, рецепт уже доступен.
+
+1. Открой Workers AI → Use REST API и создай токен по [инструкции Cloudflare](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Скопируй также Account ID.
+2. Впиши их в существующий `.env` как `CLOUDFLARE_ACCOUNT_ID` и `CLOUDFLARE_API_TOKEN`. Для Render добавь обе переменные через Environment.
+3. Перезапусти SouPasta. Для работы в пределах бесплатной квоты используй [Workers Free](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+Иллюстрации сохраняются в `.soupasta-images/`. Сервер ограничивает число новых запросов и повторно использует сохранённое изображение для того же названия. Render Free может очистить этот кэш при перезапуске.
+
 ## Бесплатная публикация для друзей
 
 Для хостинга подготовлен `render.yaml`. Нужны аккаунт GitHub и аккаунт Render.

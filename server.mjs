@@ -7,9 +7,21 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { createDishIllustrations } from './dish-illustrations.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4173);
+const host = process.env.HOST || '0.0.0.0';
+const illustrationFiles = new Set([
+  '/assets/soupasta-lemon.png',
+  '/assets/soupasta-dishes.png',
+  '/assets/soupasta-ingredients.png',
+]);
+const dishIllustrations = createDishIllustrations({
+  accountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim(),
+  token: process.env.CLOUDFLARE_API_TOKEN?.trim(),
+  cacheDirectory: join(here, '.soupasta-images'),
+});
 const maxBodyBytes = 24 * 1024;
 const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const openRouterModel = process.env.OPENROUTER_MODEL || 'openrouter/free';
@@ -567,10 +579,23 @@ function asPositiveInt(value, label) {
 const server = createServer(async (req, res) => {
   removeIdleSessions();
   try {
+    if ((req.method === 'GET' || req.method === 'HEAD') && illustrationFiles.has(req.url)) {
+      const png = await readFile(join(here, req.url.slice(1)));
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': png.length,
+        'Cache-Control': 'public, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(req.method === 'HEAD' ? undefined : png);
+      return;
+    }
+
     if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
       const html = await readFile(join(here, 'index.html'), 'utf8');
       const session = pageSession(req, res);
-      const page = html.replaceAll('__APP_API_TOKEN__', JSON.stringify(session.apiToken));
+      const page = html.replaceAll('__APP_API_TOKEN__', JSON.stringify(session.apiToken))
+        .replace('__DISH_IMAGE_ENABLED__', String(dishIllustrations.enabled));
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -610,6 +635,33 @@ const server = createServer(async (req, res) => {
       enforceRateLimit(`recipe:${session.id}`, 6, 60 * 60 * 1000, 'Лимит запросов рецепта исчерпан. Попробуй снова через час.');
       const recipe = await generateRecipe(body);
       sendJson(res, 200, recipe);
+      return;
+    }
+
+    if (req.url === '/api/recipes/illustration') {
+      const title = typeof body?.title === 'string' ? body.title.trim().replace(/\s+/gu, ' ') : '';
+      if (!title || title.length > 100) throw new HttpError(400, 'Укажи название блюда.');
+      const ingredients = Array.isArray(body.ingredients) ? body.ingredients.slice(0, 8)
+        .filter(value => typeof value === 'string').map(value => value.trim().slice(0, 80)).filter(Boolean) : [];
+      const image = await dishIllustrations.get({ title, ingredients }, () => {
+        enforceRateLimit(`dish-image:${clientIp(req)}`, 4, 60 * 60 * 1000, 'Лимит новых иллюстраций на час исчерпан.');
+      }).catch(error => {
+        if (error instanceof HttpError) throw error;
+        console.warn('Не удалось получить иллюстрацию от Cloudflare Workers AI.');
+        return null;
+      });
+      if (!image) {
+        res.writeHead(204, { 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': image.length,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(image);
       return;
     }
 
@@ -689,7 +741,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, '0.0.0.0', () => {
+server.listen(port, host, () => {
   console.log(`SouPasta запущено на порту ${port}`);
 });
 
