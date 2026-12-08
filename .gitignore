@@ -4,3 +4,5 @@
 !.env.example
 node_modules/
 .soupasta-images/
+xcuserdata/
+*.xcuserstate
