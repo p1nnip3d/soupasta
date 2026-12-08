@@ -345,8 +345,7 @@
     .recipe-body { padding: 25px 28px 30px; }
     .recipe-origin { display: inline-flex; align-items: center; gap: 7px; margin: 1px 0 8px; padding: 6px 10px; border: 1px solid #d8e5d8; border-radius: 999px; background: #edf4ec; color: var(--green); font-size: 11px; font-weight: 650; }
     .recipe-origin::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ''; }
-    .recipe-origin[data-origin="gemini"] { border-color: #d8dff0; background: #eef1f8; color: #4d5d8a; }
-    .recipe-origin[data-origin="openrouter"] { border-color: #d6e5df; background: #edf5f1; color: #376c58; }
+    .recipe-origin[data-origin="ai"] { border-color: #e7ddcf; background: #f4eee5; color: #805e40; }
     .recipe-vibe-result { display: block; margin: 0 0 10px; color: #687366; font-size: 12px; }
     .recipe-title { margin: 5px 0 12px; font-family: var(--serif); font-size: 34px; font-weight: 400; line-height: 1.08; }
     .recipe-description { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
@@ -1218,8 +1217,7 @@
   background: #f1f2e9;
   color: #4d6344;
 }
-.humanized-ui .recipe-origin[data-origin="gemini"] { border-color: #e7ddcf; background: #f4eee5; color: #805e40; }
-.humanized-ui .recipe-origin[data-origin="openrouter"] { border-color: #dae4d8; background: #edf2e9; color: #45644b; }
+.humanized-ui .recipe-origin[data-origin="ai"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
 .humanized-ui .recipe-description,
 .humanized-ui .ingredient-list,
 .humanized-ui .steps { color: #636258; }
@@ -2753,21 +2751,15 @@
       const shoppingCopy = shoppingItems.length
         ? `Не хватает: ${shoppingItems.map(item => item.name.toLowerCase()).join(', ')}.`
         : 'Все продукты из этого рецепта есть в твоём списке.';
-      const originLabels = {
-        gemini: 'Создан Gemini',
-        openrouter: 'Бесплатная модель OpenRouter',
-        groq: 'Создан через Groq',
-        rusapix: 'Создан через RusAPIX',
-        local: 'Встроенный рецепт',
-      };
-      const recipeOrigin = Object.hasOwn(originLabels, currentRecipe.source)
-        ? originLabels[currentRecipe.source] : 'Готовый рецепт приложения';
+      const isGenerated = ['gemini', 'openrouter', 'groq', 'rusapix'].includes(currentRecipe.source);
+      const recipeOrigin = isGenerated ? 'Сгенерировано ИИ'
+        : currentRecipe.source === 'local' ? 'Встроенный рецепт' : 'Готовый рецепт приложения';
       recipeDetails.innerHTML = `
         <article class="recipe-sheet">
         <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
         <div class="recipe-body">
           <div class="card-category">${escapeHtml(currentRecipe.category)} · ${escapeHtml(currentRecipe.difficulty)}</div>
-          <div class="recipe-origin" data-origin="${escapeHtml(currentRecipe.source || 'local')}">${recipeOrigin}</div>
+          <div class="recipe-origin" data-origin="${isGenerated ? 'ai' : 'local'}">${recipeOrigin}</div>
           ${recipeVibeLabel(currentRecipe.vibe) ? `<span class="recipe-vibe-result">${escapeHtml(recipeVibeLabel(currentRecipe.vibe))}</span>` : ''}
           <h1 class="recipe-title" id="recipeTitle" tabindex="-1">${escapeHtml(currentRecipe.title)}</h1>
           <p class="recipe-description">${escapeHtml(currentRecipe.description)}</p>
