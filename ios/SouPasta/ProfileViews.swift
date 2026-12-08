@@ -7,38 +7,82 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    NavigationLink {
-                        EmailAccountView()
-                    } label: {
-                        Label(model.account?.email ?? "Войти в SouPasta", systemImage: "person.crop.circle")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    RecipeHeading(title: "Аккаунт")
+                    VStack(alignment: .leading, spacing: 8) {
+                        NavigationLink {
+                            EmailAccountView()
+                        } label: {
+                            profileLink(model.account?.email ?? "Войти в SouPasta", icon: "NavAccount")
+                        }
+                        Text("Сохраняй историю и открывай свои рецепты с сайта и iPhone.")
+                            .foregroundStyle(RecipeStyle.muted)
                     }
-                    NavigationLink {
-                        StoreSignInView()
-                    } label: {
-                        Label(model.storeConnected ? "Yerevan City подключён" : "Войти в Yerevan City", systemImage: "cart")
+                    .padding(14)
+                    .modifier(RecipeOutline())
+                    VStack(alignment: .leading, spacing: 8) {
+                        NavigationLink {
+                            StoreSignInView()
+                        } label: {
+                            profileLink(model.storeConnected ? "Yerevan City подключён" : "Войти в Yerevan City", icon: "NavCart")
+                        }
+                        Text("Для подбора продуктов и покупок достаточно входа в магазин по SMS.")
+                            .foregroundStyle(RecipeStyle.muted)
                     }
-                } footer: {
-                    Text("Аккаунт SouPasta синхронизирует историю между сайтом и iPhone. Для покупок можно войти только в магазин.")
-                }
-                Section("Настройки") {
+                    .padding(14)
+                    .modifier(RecipeOutline(surface: RecipeStyle.panel))
                     NavigationLink {
                         KitchenView()
                     } label: {
-                        Label("Моя кухня", systemImage: "fork.knife")
+                        profileLink("Моя кухня", icon: "NavRecipes")
+                            .padding(14)
+                            .modifier(RecipeOutline())
                     }
-                    Picker("Тема", selection: $theme) {
-                        ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+                    .buttonStyle(.plain)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Оформление")
+                            .font(RecipeStyle.font(16, relativeTo: .headline, weight: .semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        HStack {
+                            Label("Тема", systemImage: "circle.lefthalf.filled")
+                            Spacer()
+                            Picker("Тема", selection: $theme) {
+                                ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                        }
+                        .frame(minHeight: 44)
                     }
+                    .padding(14)
+                    .modifier(RecipeOutline())
                 }
+                .font(RecipeStyle.font(14, relativeTo: .subheadline))
+                .foregroundStyle(RecipeStyle.ink)
+                .modifier(RecipePageMargins())
             }
+            .background(RecipeStyle.paper)
+            .scrollEdgeEffectStyle(.soft, for: .top)
             .navigationTitle("Аккаунт и настройки")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } }
             }
         }
+    }
+    private func profileLink(_ title: String, icon: String) -> some View {
+        HStack(spacing: 10) {
+            Image(icon).frame(width: 36, height: 36)
+                .background(RecipeStyle.accentSoft, in: .rect(cornerRadius: 10))
+            Text(title).font(RecipeStyle.font(16, relativeTo: .headline, weight: .semibold))
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(RecipeStyle.ink)
+        .frame(minHeight: 44)
+        .contentShape(.rect)
     }
 }
 
@@ -77,6 +121,7 @@ struct EmailAccountView: View {
                     }
                     Button("Выйти из SouPasta", role: .destructive) { model.signOut(); setMode(.login) }
                 }
+                .listRowBackground(RecipeStyle.surface)
                 .disabled(working)
             } else {
                 Section {
@@ -94,6 +139,7 @@ struct EmailAccountView: View {
                 } footer: {
                     Text(mode == .reset ? "Пришлём письмо со ссылкой для восстановления." : "Войди по почте, чтобы видеть свою историю на сайте и iPhone.")
                 }
+                .listRowBackground(RecipeStyle.surface)
                 .disabled(working)
                 Section {
                     if mode == .login {
@@ -103,11 +149,16 @@ struct EmailAccountView: View {
                         Button("Вернуться ко входу") { setMode(.login) }
                     }
                 }
+                .listRowBackground(RecipeStyle.surface)
                 .disabled(working)
             }
             if working { ProgressView() }
             if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
         }
+        .font(RecipeStyle.font(16))
+        .scrollContentBackground(.hidden)
+        .background(RecipeStyle.paper)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .navigationTitle("SouPasta")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -170,6 +221,7 @@ struct KitchenView: View {
             } footer: {
                 Text("Нож, плиту, кастрюлю и сковороду можно не вписывать.")
             }
+            .listRowBackground(RecipeStyle.surface)
             Section {
                 TextField("Молоко, арахис", text: $allergies, axis: .vertical)
                     .accessibilityLabel("Аллергии")
@@ -179,13 +231,19 @@ struct KitchenView: View {
             } footer: {
                 Text("Перечисли через запятую. Проверяй состав и следы аллергенов на упаковке.")
             }
+            .listRowBackground(RecipeStyle.surface)
             Section {
                 Button("Сохранить", action: save)
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
             } footer: {
                 Text("Эти настройки будут учитываться при генерации рецептов на этом iPhone.")
             }
+            .listRowBackground(RecipeStyle.surface)
         }
+        .font(RecipeStyle.font(16))
+        .scrollContentBackground(.hidden)
+        .background(RecipeStyle.paper)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .navigationTitle("Моя кухня")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

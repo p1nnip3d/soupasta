@@ -54,13 +54,13 @@ export function recipeAllergy(recipe, allergies) {
   if (!allergies.length) return undefined;
   return matchingAllergy(allergies, [
     recipe.title, recipe.description, ...recipe.ingredients.map(item => item.name),
-    ...(recipe.prepSteps || []), ...recipe.steps,
+    ...(recipe.prepSteps || []), ...recipe.steps, ...(recipe.tips || []),
   ]);
 }
 
 export function missingKitchenEquipment(recipe, equipment) {
   if (!equipment.length) return false;
   const available = equipment.map(kitchenText);
-  const steps = [...(recipe.prepSteps || []), ...recipe.steps].map(kitchenText);
+  const steps = [...(recipe.prepSteps || []), ...recipe.steps, ...(recipe.tips || [])].map(kitchenText);
   return equipmentGroups.some(group => steps.some(step => group.test(step)) && !available.some(item => group.test(item)));
 }

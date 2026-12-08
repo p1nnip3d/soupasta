@@ -46,8 +46,35 @@ enum Route: Hashable {
 }
 
 struct RootView: View {
-    private enum Section: Hashable { case home, recipes, cart, saved }
+    private enum Section: CaseIterable {
+        case home, recipes, cart, saved
+
+        var title: String {
+            switch self {
+            case .home: "Главная"
+            case .recipes: "Рецепты"
+            case .cart: "Корзина"
+            case .saved: "Сохранённое"
+            }
+        }
+
+        var icon: NavigationPixel.Symbol {
+            switch self {
+            case .home: .home
+            case .recipes: .recipes
+            case .cart: .cart
+            case .saved: .saved
+            }
+        }
+    }
+    private static let homeIllustrations = ["Lemon", "Omelet", "Pasta", "Curry", "Buckwheat", "Soup",
+                                            "Quesadilla", "Salmon", "Chicken", "Pancakes", "Rice",
+                                            "Salad", "Cake", "Sandwich", "Dinner", "Ramen", "SalmonPasta"]
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var keyboardVisible = false
+    @State private var dockWidth: CGFloat = 0
+    @GestureState private var dockDrag: CGFloat?
     @State private var selection = Section.home
     @State private var home: [Route] = []
     @State private var recipes: [Route] = []
@@ -55,31 +82,28 @@ struct RootView: View {
     @State private var saved: [Route] = []
     @State private var profile = false
     @State private var storeLogin = false
+    @State private var homeIllustration = homeIllustrations.randomElement() ?? "Lemon"
 
     var body: some View {
-        TabView(selection: $selection) {
-            Tab("Главная", systemImage: "house.fill", value: .home) {
-                stack($home) { HomeView { home.append(.recipe($0)) } }
-            }
-            Tab("Рецепты", systemImage: "book", value: .recipes) {
-                stack($recipes) {
-                    RecipesView(title: "Рецепты", recipes: model.settings.kitchen.allergies.isEmpty ? Recipe.ideas : [],
-                                emptyTitle: "Подбери рецепт под себя",
-                                emptyCopy: "Твои аллергии будут учтены при генерации с главной.")
-                }
-            }
-            Tab("Корзина", systemImage: "cart", value: .cart) {
-                stack($cart) { CartView { storeLogin = true } }
-                    .badge(model.cart?.items.count ?? 0)
-            }
-            Tab("Сохранённое", systemImage: "heart", value: .saved) {
-                stack($saved) {
-                    RecipesView(title: "Сохранённое", recipes: model.favorites, emptyTitle: "Пока пусто",
-                                emptyCopy: "Нажми сердечко в рецепте, чтобы сохранить его здесь.")
-                }
+        GeometryReader { geometry in
+            let dockDrop = min(16, max(0, geometry.safeAreaInsets.bottom - 16))
+            tabs.safeAreaInset(edge: .bottom, spacing: keyboardVisible ? 0 : -dockDrop) {
+                if !keyboardVisible { dock.offset(y: dockDrop) }
             }
         }
-        .tint(.accentColor)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardVisible = false
+        }
+        .tint(RecipeStyle.accent)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .onChange(of: selection) { previous, next in
+            if previous != .home, next == .home {
+                homeIllustration = Self.homeIllustrations.filter { $0 != homeIllustration }.randomElement() ?? "Lemon"
+            }
+        }
         .sheet(isPresented: $profile) {
             ProfileView()
         }
@@ -88,13 +112,160 @@ struct RootView: View {
         }
     }
 
+    private var tabs: some View {
+        TabView(selection: $selection) {
+            Tab("Главная", image: "NavHome", value: .home) {
+                stack($home) { HomeView(illustration: homeIllustration) { home.append(.recipe($0)) } }
+            }
+            Tab("Рецепты", image: "NavRecipes", value: .recipes) {
+                stack($recipes) {
+                    RecipesView(title: "Вкусные идеи", recipes: model.settings.kitchen.allergies.isEmpty ? Recipe.ideas : [],
+                                emptyTitle: "Подбери рецепт под себя",
+                                emptyCopy: "Твои аллергии будут учтены при генерации с главной.",
+                                showsToday: true)
+                }
+            }
+            Tab("Корзина", image: "NavCart", value: .cart) {
+                stack($cart) {
+                    CartView(signIn: { storeLogin = true }, browse: { selection = .recipes },
+                             openRecipe: { cart.append(.recipe($0)) })
+                }
+            }
+            Tab("Сохранённое", image: "NavSaved", value: .saved) {
+                stack($saved) {
+                    RecipesView(title: "Сохранённые рецепты", recipes: model.favorites,
+                                emptyTitle: "Здесь появятся любимые рецепты",
+                                emptyCopy: "Нажми на сердечко в карточке, чтобы сохранить рецепт.")
+                }
+            }
+        }
+    }
+
+    private var dock: some View {
+        HStack(spacing: dockSpacing) {
+            ForEach(Section.allCases, id: \.self) { section in
+                dockButton(section)
+            }
+        }
+        .contentShape(.rect)
+        .simultaneousGesture(dockDragGesture)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { dockWidth = $0 }
+        .background {
+            GlassEffectContainer {
+                GeometryReader { geometry in
+                    let width = dockSlotWidth(in: geometry.size.width)
+                    let offset = dockOffset(slotWidth: width, translation: dockDrag ?? 0)
+                    Color.clear
+                        .frame(width: width, height: geometry.size.height)
+                        .glassEffect(.regular.tint(RecipeStyle.accentSoft.opacity(0.8)).interactive(),
+                                     in: .rect(cornerRadius: 20))
+                        .scaleEffect(x: dockDrag != nil && !reduceMotion ? 1.08 : 1,
+                                     y: dockDrag != nil && !reduceMotion ? 1.12 : 1)
+                        .offset(x: offset)
+                        .animation(dockDrag == nil ? dockAnimation : nil, value: offset)
+                        .animation(dockAnimation, value: dockDrag != nil)
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .padding(5)
+        .glassEffect(.regular, in: .rect(cornerRadius: 27))
+        .frame(maxWidth: 490)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Вкладки")
+    }
+
+    private let dockSpacing: CGFloat = 4
+
+    private var dockAnimation: Animation? {
+        reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.79)
+    }
+
+    private func dockSlotWidth(in width: CGFloat) -> CGFloat {
+        let count = CGFloat(Section.allCases.count)
+        return max(0, (width - dockSpacing * (count - 1)) / count)
+    }
+
+    private func dockOffset(slotWidth: CGFloat, translation: CGFloat) -> CGFloat {
+        let stride = slotWidth + dockSpacing
+        let index = Section.allCases.firstIndex(of: selection) ?? 0
+        return min(CGFloat(Section.allCases.count - 1) * stride, max(0, CGFloat(index) * stride + translation))
+    }
+
+    private func dockSection(slotWidth: CGFloat, translation: CGFloat) -> Section {
+        let index = Int((dockOffset(slotWidth: slotWidth, translation: translation) / (slotWidth + dockSpacing)).rounded())
+        return Section.allCases[index]
+    }
+
+    private func startsOnDockSelection(_ gesture: DragGesture.Value) -> Bool {
+        let width = dockSlotWidth(in: dockWidth)
+        guard width > 0, abs(gesture.translation.width) > abs(gesture.translation.height) else { return false }
+        let start = dockOffset(slotWidth: width, translation: 0)
+        return (start...(start + width)).contains(gesture.startLocation.x)
+    }
+
+    private var dockDragGesture: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .updating($dockDrag) { gesture, drag, transaction in
+                guard drag != nil || startsOnDockSelection(gesture) else { return }
+                transaction.animation = nil
+                drag = gesture.translation.width
+            }
+            .onEnded { gesture in
+                guard dockDrag != nil || startsOnDockSelection(gesture) else { return }
+                let section = dockSection(slotWidth: dockSlotWidth(in: dockWidth), translation: gesture.translation.width)
+                withAnimation(dockAnimation) { selection = section }
+            }
+    }
+
+    private func dockButton(_ section: Section) -> some View {
+        let active = selection == section
+        let highlighted = dockDrag.map { dockSection(slotWidth: dockSlotWidth(in: dockWidth), translation: $0) == section } ?? active
+        return Button {
+            guard !active, dockDrag == nil else { return }
+            withAnimation(dockAnimation) { selection = section }
+        } label: {
+            VStack(spacing: 3) {
+                NavigationPixel(symbol: section.icon, selected: highlighted, size: 23)
+                    .overlay(alignment: .topTrailing) {
+                        if section == .cart, let count = model.cart?.items.count, count > 0 {
+                            Text(count.formatted())
+                                .font(.caption2.bold())
+                                .foregroundStyle(RecipeStyle.surface)
+                                .padding(.horizontal, 4).padding(.vertical, 2)
+                                .background(RecipeStyle.accent, in: .capsule)
+                                .offset(x: 10, y: -6)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                Text(section.title)
+                    .font(RecipeStyle.font(11, relativeTo: .caption2, weight: highlighted ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(highlighted ? RecipeStyle.accentInk : RecipeStyle.navigationInk)
+            .padding(.horizontal, 3)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(.rect)
+        }
+        .buttonStyle(DockPressStyle())
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityValue(section == .cart ? (model.cart?.items.count ?? 0).formatted() + " поз." : "")
+    }
+
     private func stack<Content: View>(_ path: Binding<[Route]>, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack(path: path) {
             content()
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Аккаунт", systemImage: "person.crop.circle") { profile = true }
-                            .labelStyle(.iconOnly)
+                        Button {
+                            profile = true
+                        } label: {
+                            NavigationPixel(symbol: .account, size: 22)
+                        }
+                        .accessibilityLabel("Аккаунт")
                     }
                     ToolbarItem(placement: .principal) {
                         Image("Brand").resizable().scaledToFit()
@@ -102,75 +273,122 @@ struct RootView: View {
                             .accessibilityLabel("SouPasta")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("История", systemImage: "clock.arrow.circlepath") {
+                        Button {
                             path.wrappedValue.append(.history)
+                        } label: {
+                            NavigationPixel(symbol: .history, size: 22)
                         }
-                        .labelStyle(.iconOnly)
+                        .accessibilityLabel("История")
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .history: HistoryView()
-                    case .recipe(let recipe): RecipeView(recipe: recipe) { storeLogin = true }
+                    case .recipe(let recipe):
+                        RecipeView(recipe: recipe, connectStore: { storeLogin = true },
+                                   openRecipe: { path.wrappedValue.append(.recipe($0)) })
                     }
                 }
         }
+        .toolbarVisibility(.hidden, for: .tabBar)
+    }
+}
+
+private struct DockPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var editing: Bool
+    @Namespace private var modeIndicator
+    @ScaledMetric(relativeTo: .subheadline) private var suggestionHeight = 46.0
+    @ScaledMetric(relativeTo: .body) private var homeContentHeight = 580.0
     @State private var mode: RecipeRequest.Kind = .dish
     @State private var dish = ""
     @State private var pantry = ""
     @State private var results: [Recipe] = []
     @State private var feedback = ""
     @State private var vibe = false
+    @State private var kitchen = false
+    @State private var lastSurprise: String?
+    @State private var moodOpen = false
+    @State private var moodWorking = false
+    @State private var submitting = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let illustration: String
     var openRecipe: (Recipe) -> Void
 
     private var input: Binding<String> { mode == .dish ? $dish : $pantry }
     private var placeholder: String { mode == .dish ? "Например, паста с лососем" : "Например, яйца, помидоры, сыр" }
+    private var cooking: Bool { submitting || moodWorking || model.isGenerating }
+    private var modeAnimation: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.24) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                hero
-                Picker("Как подобрать рецепт", selection: $mode) {
-                    ForEach(RecipeRequest.Kind.allCases) { value in Text(value.label).tag(value) }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: mode) { _, _ in
-                    results = []
-                    feedback = ""
-                }
-                composer
-                if model.isGenerating { loading }
-                if !feedback.isEmpty {
-                    Label(feedback, systemImage: "info.circle")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                if !results.isEmpty {
-                    Section {
-                        ForEach(results) { recipe in
-                            NavigationLink(value: Route.recipe(recipe)) { RecipeTile(recipe: recipe) }
-                                .buttonStyle(.plain)
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    hero
+                    modeSelector
+                    modeHint
+                    composer
+                    VStack(spacing: 8) {
+                        moodActions
+                        if moodOpen {
+                            MoodRecipePanel(working: $moodWorking) { recipe in
+                                withAnimation(modeAnimation) { moodOpen = false }
+                                openRecipe(recipe)
+                            }
+                            .transition(.opacity.combined(with: .offset(y: -6)))
                         }
-                    } header: {
-                        Text("Что можно приготовить").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    }
+                    pantrySuggestions
+                        .opacity(mode == .pantry ? 1 : 0)
+                        .allowsHitTesting(mode == .pantry)
+                        .accessibilityHidden(mode != .pantry)
+                    if !feedback.isEmpty {
+                        Label(feedback, systemImage: "info.circle")
+                            .font(RecipeStyle.font(14, relativeTo: .subheadline)).foregroundStyle(RecipeStyle.muted)
+                    }
+                    if !results.isEmpty {
+                        Section {
+                            ForEach(results) { recipe in
+                                RecipeTile(recipe: recipe)
+                            }
+                        } header: {
+                            Text("Что можно приготовить")
+                                .font(RecipeStyle.font(23, relativeTo: .title2, weight: .semibold))
+                                .foregroundStyle(RecipeStyle.ink)
+                                .accessibilityAddTraits(.isHeader)
+                        }
                     }
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, max(22, (viewport.size.height - homeContentHeight) / 2))
+                .padding(.bottom, 22)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
         }
+        .background(RecipeStyle.paper.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
-        .sheet(isPresented: $vibe) { VibeView() }
+        .sheet(isPresented: $kitchen) {
+            NavigationStack {
+                KitchenView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Готово") { kitchen = false }
+                        }
+                    }
+            }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -181,64 +399,241 @@ struct HomeView: View {
 
     private var hero: some View {
         VStack(spacing: 8) {
-            Image("Lemon")
-                .resizable().scaledToFit().frame(width: 72, height: 72)
-                .accessibilityHidden(true)
-            Text("Что приготовить \(Text("сегодня?").italic().fontDesign(.serif).foregroundStyle(Color.accentColor))")
-                .font(.largeTitle.weight(.bold))
+            ZStack {
+                if cooking {
+                    RecipeCookingView().transition(.opacity)
+                } else {
+                    Image(illustration)
+                        .resizable().interpolation(.none).scaledToFit()
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: 82, height: 82)
+            .animation(modeAnimation, value: cooking)
+            .accessibilityHidden(true)
+            let today = Text("сегодня?")
+                .font(.system(.largeTitle, design: .serif).italic())
+                .foregroundStyle(RecipeStyle.accent)
+            Text("Что приготовить \(today)")
+                .font(RecipeStyle.font(35, relativeTo: .largeTitle, weight: .bold))
+                .foregroundStyle(RecipeStyle.ink)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
-            Text("Напиши, чего хочется, или расскажи, что есть дома.")
-                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
     }
 
+    private var modeSelector: some View {
+        HStack(spacing: 4) {
+            ForEach(RecipeRequest.Kind.allCases) { value in
+                Button {
+                    switchMode(to: value)
+                } label: {
+                    Text(value.label)
+                        .font(RecipeStyle.font(13, relativeTo: .subheadline, weight: .semibold))
+                        .foregroundStyle(mode == value ? RecipeStyle.accentInk : RecipeStyle.muted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 38)
+                        .background {
+                            if mode == value {
+                                Capsule()
+                                    .fill(RecipeStyle.accentSoft)
+                                    .matchedGeometryEffect(id: "selectedMode", in: modeIndicator)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(mode == value ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .modifier(RecipeOutline(surface: RecipeStyle.modeTrack, radius: 24))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Как подобрать рецепт")
+    }
+
+    private func switchMode(to value: RecipeRequest.Kind) {
+        guard mode != value else { return }
+        withAnimation(modeAnimation) {
+            mode = value
+            results = []
+            feedback = ""
+        }
+    }
+
+    private var modeHint: some View {
+        ZStack {
+            modeHint("Напиши, что хочется приготовить", for: .dish)
+            modeHint("Перечисли продукты через запятую", for: .pantry)
+        }
+        .font(RecipeStyle.font(14, relativeTo: .subheadline))
+        .foregroundStyle(RecipeStyle.muted)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func modeHint(_ title: String, for selection: RecipeRequest.Kind) -> some View {
+        Text(title)
+            .opacity(mode == selection ? 1 : 0)
+            .accessibilityHidden(mode != selection)
+    }
+
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField(placeholder, text: input, axis: .vertical)
-                .lineLimit(3...6)
+            TextField("", text: input, prompt: Text(placeholder).foregroundStyle(RecipeStyle.muted), axis: .vertical)
+                .font(RecipeStyle.font(16))
+                .foregroundStyle(RecipeStyle.ink)
+                .lineLimit(3, reservesSpace: true)
                 .focused($editing)
                 .accessibilityLabel(mode == .dish ? "Название блюда" : "Продукты дома")
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(RecipeOutline(border: editing ? RecipeStyle.accentLine : RecipeStyle.purchaseLine, radius: 24))
             ViewThatFits(in: .horizontal) {
                 HStack { vibeButton; Spacer(); generateButton }
                 VStack(alignment: .leading, spacing: 12) { vibeButton; generateButton }
             }
+            if vibe {
+                RecipeVibePanel(onClose: toggleVibe, onKitchen: { kitchen = true })
+                    .transition(.opacity)
+            }
         }
-        .padding(16)
-        .background(.quaternary.opacity(0.45), in: .rect(cornerRadius: 24))
+    }
+
+    private var pantrySuggestions: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(["яйца", "помидоры", "картофель", "курица"], id: \.self) { item in
+                    let selected = pantry.ingredientList.contains(item)
+                    Button(item) {
+                        var items = pantry.ingredientList
+                        if selected { items.removeAll { $0 == item } }
+                        else { items.append(item) }
+                        pantry = items.joined(separator: ", ")
+                    }
+                    .buttonStyle(StoreButtonStyle(selected: selected))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .frame(height: suggestionHeight)
+        .accessibilityLabel("Добавить продукты")
+    }
+
+    private var moodActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 9) { moodButton; surpriseButton }
+            VStack(spacing: 9) { moodButton; surpriseButton }
+        }
+        .frame(maxWidth: .infinity)
+        .disabled(cooking)
+    }
+
+    private var moodButton: some View {
+        Button {
+            editing = false
+            withAnimation(modeAnimation) { moodOpen.toggle() }
+        } label: {
+            Label("По настроению", systemImage: "sparkles")
+        }
+        .buttonStyle(StoreButtonStyle(selected: moodOpen))
+        .accessibilityAddTraits(moodOpen ? .isSelected : [])
+    }
+
+    private var surpriseButton: some View {
+        Button {
+            suggest()
+        } label: {
+            Label("Удиви меня", systemImage: "shuffle")
+        }
+        .buttonStyle(StoreButtonStyle())
+    }
+
+    private func suggest() {
+        let unratedOrLiked = model.readyRecipes.filter { model.ratings[$0.ratingKey]?.liked != false }
+        let alternatives = unratedOrLiked.filter { $0.id != lastSurprise }
+        guard let recipe = (alternatives.isEmpty ? unratedOrLiked : alternatives).randomElement() else {
+            feedback = "Готовый рецепт с этими настройками не нашёлся. Можно собрать свой выше."
+            return
+        }
+        editing = false
+        feedback = ""
+        lastSurprise = recipe.id
+        moodOpen = false
+        openRecipe(recipe)
     }
 
     private var vibeButton: some View {
-        Button("Вайб", systemImage: "slider.horizontal.3") { vibe = true }
-            .buttonStyle(.glass)
-            .controlSize(.large)
-            .accessibilityHint("Бюджет, время, порции и ограничения")
+        Button(action: toggleVibe) {
+            HStack(spacing: 7) {
+                Image("RecipeSparkle")
+                Text("Вайб")
+                Image(systemName: vibe ? "chevron.up" : "chevron.down")
+                    .font(.caption2.weight(.semibold))
+            }
+            .font(RecipeStyle.font(14, weight: .semibold))
+            .foregroundStyle(RecipeStyle.accentInk)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .modifier(RecipeOutline(surface: vibe ? RecipeStyle.accentSoft : RecipeStyle.control,
+                                    border: RecipeStyle.accentLine, radius: 22))
+            .overlay(alignment: .topTrailing) {
+                if model.settings.hasVibeChanges || !model.settings.kitchen.equipment.isEmpty || !model.settings.kitchen.allergies.isEmpty {
+                    Circle().fill(RecipeStyle.accent).frame(width: 7, height: 7).padding(5)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Вайб рецепта")
+        .accessibilityValue(vibe ? "Раскрыт" : "Свёрнут")
+        .accessibilityHint("Бюджет, время, порции и ограничения")
+    }
+
+    private func toggleVibe() {
+        editing = false
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { vibe.toggle() }
     }
 
     private var generateButton: some View {
-        Button(mode == .dish ? "Собрать рецепт" : "Подобрать блюда", systemImage: "sparkle") {
+        Button {
             editing = false
             Task { await generate() }
+        } label: {
+            ZStack {
+                generationLabel("Собрать рецепт", image: "RecipePot", for: .dish)
+                generationLabel("Подобрать блюда", image: "RecipeSearch", for: .pantry)
+                if submitting {
+                    RecipeButtonProgress(title: mode == .pantry ? "Подбираю…" : "Готовлю…")
+                        .transition(.opacity)
+                }
+            }
+            .font(RecipeStyle.font(14, relativeTo: .subheadline, weight: .bold))
+            .foregroundStyle(RecipeStyle.primaryInk)
+            .tint(RecipeStyle.primaryInk)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .modifier(RecipeOutline(surface: RecipeStyle.primary, border: RecipeStyle.accentLine, radius: 22))
+            .animation(modeAnimation, value: submitting)
         }
-        .buttonStyle(.glassProminent)
-        .controlSize(.large)
-        .disabled(model.isGenerating || input.wrappedValue.trimmed.isEmpty)
+        .buttonStyle(.plain)
+        .opacity(!submitting && (cooking || input.wrappedValue.trimmed.isEmpty) ? 0.62 : 1)
+        .disabled(cooking || input.wrappedValue.trimmed.isEmpty)
     }
 
-    private var loading: some View {
-        HStack {
-            ProgressView()
-            Image(systemName: "fork.knife")
-                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
-                .accessibilityHidden(true)
-            Text("Готовлю рецепт…").font(.subheadline)
-        }
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
+    private func generationLabel(_ title: String, image: String, for selection: RecipeRequest.Kind) -> some View {
+        let shown = mode == selection && !submitting
+        return Label(title, image: image)
+            .opacity(shown ? 1 : 0)
+            .accessibilityHidden(!shown)
     }
 
     private func generate() async {
+        guard !cooking else { return }
         let selection = mode
         let text = input.wrappedValue.trimmed
         let list = selection == .dish ? [] : text.ingredientList
@@ -246,6 +641,8 @@ struct HomeView: View {
             feedback = selection == .dish ? "Введи название до 100 символов." : "Можно добавить до 20 продуктов, до 80 символов на название."
             return
         }
+        submitting = true
+        defer { submitting = false }
         feedback = ""
         results = []
         do {
@@ -260,58 +657,5 @@ struct HomeView: View {
         } catch {
             if mode == selection { feedback = error.localizedDescription }
         }
-    }
-}
-
-struct VibeView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var settings = RecipeSettings()
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Бюджет и усилия") {
-                    Picker("Бюджет", selection: $settings.recipeVibe.budget) {
-                        ForEach(RecipeSettings.Vibe.Budget.allCases) { Text($0.label).tag($0) }
-                    }
-                    Picker("Сколько усилий", selection: $settings.recipeVibe.effort) {
-                        ForEach(RecipeSettings.Vibe.Effort.allCases) { Text($0.label).tag($0) }
-                    }
-                }
-                Section("Время и порции") {
-                    Picker("Время", selection: $settings.maxTime) {
-                        Text("Любое").tag(nil as Int?)
-                        ForEach([15, 30, 45], id: \.self) { Text("До \($0) мин").tag(Optional($0)) }
-                    }
-                    Stepper("Порций: \(settings.servings)", value: $settings.servings, in: 1...4)
-                }
-                Section("Ограничения") {
-                    Toggle("Без мяса", isOn: diet("vegetarian"))
-                    Toggle("Без молочного", isOn: diet("dairyFree"))
-                    Toggle("Без глютена", isOn: diet("glutenFree"))
-                }
-            }
-            .navigationTitle("Вайб рецепта")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Готово") {
-                        settings.kitchen = model.settings.kitchen
-                        model.saveSettings(settings)
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .onAppear { settings = model.settings }
-    }
-
-    private func diet(_ name: String) -> Binding<Bool> {
-        Binding(get: { settings.diets.contains(name) }, set: { enabled in
-            settings.diets.removeAll { $0 == name }
-            if enabled { settings.diets.append(name) }
-        })
     }
 }

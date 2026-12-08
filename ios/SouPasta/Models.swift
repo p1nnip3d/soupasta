@@ -22,39 +22,66 @@ struct Recipe: Codable, Hashable, Identifiable {
     var ingredients: [Ingredient]
     var prepSteps: [String]?
     let steps: [String]
+    var tips: [String]?
     var art: String?
+    var artKey: String?
+    var needsIllustration: Bool?
     var source: String?
+    var vibe: RecipeSettings.Vibe?
+    var vegetarian: Bool?
+    var dairyFree: Bool?
+    var glutenFree: Bool?
 
     var id: String { historyID ?? title }
     var categoryName: String { category.components(separatedBy: " · ").first ?? category }
+    var categoryLine: String { category.contains(" · ") ? category : "\(category) · \(time) МИНУТ" }
+    var isGenerated: Bool { ["gemini", "openrouter", "groq", "rusapix"].contains(source ?? "") }
+
+    var defaultArtwork: (key: String, gradient: String) {
+        switch categoryName {
+        case "ЗАВТРАК": ("pancakes", "linear-gradient(135deg,#f2d590,#e9b36e)")
+        case "ОБЕД": ("salad", "linear-gradient(135deg,#d6e1bc,#a8c59d)")
+        case "ДЕСЕРТ": ("cake", "linear-gradient(135deg,#f3c4cf,#efb18f)")
+        case "ПЕРЕКУС": ("sandwich", "linear-gradient(135deg,#d9c69e,#a9c393)")
+        default: ("dinner", "linear-gradient(135deg,#f6d697,#f5b98d)")
+        }
+    }
+
+    var illustrationKey: String {
+        if let artKey { return artKey }
+        let name = title.lowercased().replacingOccurrences(of: "ё", with: "е")
+        let pasta = name.range(of: "паст[ауы]|спагетти|макарон|феттуч|пенне|лингвин", options: .regularExpression) != nil
+            && name.range(of: "томатн[а-я]* паст|арахисов[а-я]* паст", options: .regularExpression) == nil
+        if pasta && (name.contains("лосос") || name.contains("семг")) { return "salmon-pasta" }
+        let matches = [
+            ("рамен", "ramen"), ("омлет|яичниц", "omelet"), ("кесадил", "quesadilla"),
+            ("олад[ььи]|панкейк|блин", "pancakes"), ("карри", "curry"), ("суп|борщ", "soup"),
+            ("салат", "salad"), ("сэндвич|бутерброд|тост", "sandwich"), ("торт|пирожн", "cake"),
+            ("греч", "buckwheat"), ("лосос|семг|форел", "salmon")
+        ]
+        return matches.first { name.range(of: $0.0, options: .regularExpression) != nil }?.1
+            ?? (pasta ? "pasta" : defaultArtwork.key)
+    }
+
+    var canLoadIllustration: Bool {
+        if let needsIllustration { return needsIllustration }
+        if !isGenerated { return false }
+        let name = title.lowercased().replacingOccurrences(of: "ё", with: "е").trimmed
+        if Self.ideas.contains(where: { $0.title.lowercased().replacingOccurrences(of: "ё", with: "е") == name }) { return false }
+        return name.range(of: "^(?:рамен(?: |$)|(?:паста|спагетти|феттучини|пенне) с (?:лососем|семгой)(?: в сливочном соусе)?$)", options: .regularExpression) == nil
+    }
 
     enum CodingKeys: String, CodingKey {
         case historyID = "id"
-        case title, description, category, time, difficulty, servings, ingredients, prepSteps, steps, art, source
+        case title, description, category, time, difficulty, servings, ingredients, prepSteps, steps, tips
+        case art, artKey, needsIllustration, source, vibe, vegetarian, dairyFree, glutenFree
     }
 
-    static let ideas = [
-        Recipe(historyID: "toasts", title: "Тосты с помидорами и базиликом",
-               description: "Хрустящий хлеб, спелые помидоры и ароматное оливковое масло.",
-               category: "ПЕРЕКУС", time: 15, difficulty: "Легко", servings: 2,
-               ingredients: [
-                Ingredient(name: "Хлеб", amount: 4, unit: "ломтика", key: "bread"),
-                Ingredient(name: "Помидоры", amount: 240, unit: "г", key: "tomato"),
-                Ingredient(name: "Базилик", amount: 8, unit: "г", key: "basil"),
-                Ingredient(name: "Оливковое масло", amount: 15, unit: "мл", key: "oil")
-               ],
-               steps: ["Нарежь помидоры кубиками и добавь порванный базилик.", "Подсуши хлеб на горячей сковороде.", "Сбрызни тосты маслом и выложи сверху помидоры."]),
-        Recipe(historyID: "buckwheat", title: "Гречка с грибами",
-               description: "Подрумяненные шампиньоны и лук превращают простую крупу в ужин.",
-               category: "УЖИН", time: 30, difficulty: "Легко", servings: 2,
-               ingredients: [
-                Ingredient(name: "Гречка", amount: 160, unit: "г", key: "buckwheat"),
-                Ingredient(name: "Шампиньоны", amount: 250, unit: "г", key: "mushroom"),
-                Ingredient(name: "Репчатый лук", amount: 1, unit: "шт.", key: "onion"),
-                Ingredient(name: "Растительное масло", amount: 15, unit: "мл", key: "oil")
-               ],
-               steps: ["Промой гречку и свари в подсоленной воде до мягкости.", "Нарежь грибы и лук. Обжарь их с маслом до золотистого цвета.", "Перемешай грибы с гречкой и подавай горячей."])
-    ]
+    static let ideas: [Recipe] = {
+        guard let url = Bundle.main.url(forResource: "RecipeIdeas", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([Recipe].self, from: data)) ?? []
+    }()
 }
 
 struct RecipeRequest: Codable {
@@ -90,9 +117,18 @@ struct RecipeSettings: Codable {
         var allergies: [String] = []
     }
 
-    struct Vibe: Codable {
+    var hasVibeChanges: Bool {
+        servings != 2 || maxTime != nil || !diets.isEmpty || recipeVibe.budget != .balanced || recipeVibe.effort != .balanced
+    }
+
+    struct Vibe: Codable, Hashable {
         var budget = Budget.balanced
         var effort = Effort.balanced
+
+        var summary: String? {
+            let labels = [budget == .balanced ? nil : budget.label, effort == .balanced ? nil : effort.label].compactMap { $0 }
+            return labels.isEmpty ? nil : labels.joined(separator: " · ")
+        }
 
         enum Budget: String, CaseIterable, Codable, Identifiable {
             case economy, balanced, luxury
@@ -144,7 +180,7 @@ struct StoreAddress: Decodable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey { case id, title, street, city, isDefault }
 }
 
-struct ProductOption: Decodable, Identifiable {
+struct ProductOption: Decodable, Identifiable, Sendable {
     let id: Int
     let name: String
     let price: Double
@@ -152,7 +188,16 @@ struct ProductOption: Decodable, Identifiable {
     let quantity: Int
     let minimum: Int
     let step: Int
+    let knownQuantity: Bool
+    let available: Int?
     let photo: URL?
+
+    func orderQuantity(_ proposed: Int) -> Int {
+        let extra = min(max(proposed, minimum), max(quantity, 10_000, minimum)) - minimum
+        let steps = extra / step + (extra % step == 0 ? 0 : 1)
+        let allowed = available.map { max(0, ($0 - minimum) / step) } ?? steps
+        return minimum + min(steps, allowed) * step
+    }
 
     func cost(_ quantity: Int) -> Double {
         price * (isKilogram ? Double(quantity) / 1000 : Double(quantity))
@@ -167,31 +212,43 @@ struct ProductOption: Decodable, Identifiable {
         quantity = try data.identifier(.purchaseQuantity)
         minimum = isKilogram ? max(1, (try? data.identifier(.minimumWeight)) ?? 100) : 1
         step = isKilogram ? max(1, (try? data.identifier(.weightStep)) ?? 50) : 1
+        knownQuantity = (try? data.decode(Bool.self, forKey: .knownQuantity)) ?? false
+        let stock = try? data.nestedContainer(keyedBy: CodingKeys.self, forKey: .stockDetails)
+        available = try? stock?.identifier(isKilogram ? .availableWeight : .availableCount)
         photo = data.firstText([.photo]).flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, nameRu, nameEn, nameArm, name, price, isKilogram, purchaseQuantity, minimumWeight, weightStep, photo
+        case id, nameRu, nameEn, nameArm, name, price, isKilogram, purchaseQuantity, minimumWeight, weightStep, knownQuantity, photo
+        case stockDetails, availableWeight, availableCount
     }
 }
 
 struct StoreCart: Decodable {
     let items: [Line]
     let total: Double?
+    let deliveryFee: Double?
 
     init(from decoder: Decoder) throws {
         let data = try decoder.container(keyedBy: CodingKeys.self)
         items = try data.decodeIfPresent([Line].self, forKey: .items) ?? []
         total = data.number(.totalPrice)
+        deliveryFee = data.number(.deliveryFee)
     }
 
-    enum CodingKeys: String, CodingKey { case items, totalPrice }
+    enum CodingKeys: String, CodingKey { case items, totalPrice, deliveryFee }
 
     struct Line: Decodable, Identifiable {
         let id: Int
         let name: String
-        let amount: String
+        let quantity: Int
+        let isKilogram: Bool
+        let available: Int?
+        let minimumWeight: Int?
+        let weightStep: Int?
+        var amount: String { quantity.formatted() + (isKilogram ? " г" : " шт.") }
         let cost: Double?
+        let photo: URL?
 
         init(from decoder: Decoder) throws {
             let data = try decoder.container(keyedBy: CodingKeys.self)
@@ -201,17 +258,24 @@ struct StoreCart: Decodable {
             else if let id = try? product?.identifier(.id) { self.id = id }
             else { id = try data.identifier(.id) }
             name = data.firstText([.nameRu, .name]) ?? product?.firstText([.nameRu, .nameEn]) ?? "Товар \(id)"
-            if (try? data.decode(Bool.self, forKey: .isKilogram)) == true {
-                amount = "\((data.number(.weight) ?? data.number(.count) ?? 0).formatted()) г"
-            } else {
-                amount = "\((data.number(.count) ?? 0).formatted()) шт."
-            }
+            isKilogram = (try? data.decode(Bool.self, forKey: .isKilogram)) ?? (data.number(.isKilogram) == 1)
+            let count = (try? data.identifier(.count)) ?? 0
+            quantity = isKilogram ? (try? data.identifier(.weight)) ?? count : count
+            let stock = (try? data.identifier(isKilogram ? .availableWeight : .availableCount)) ?? 0
+            available = stock > 0 ? stock : nil
+            minimumWeight = (try? data.identifier(.minimumWeight)) ?? (try? product?.identifier(.minimumWeight))
+            weightStep = (try? data.identifier(.weightStep)) ?? (try? product?.identifier(.weightStep))
             cost = data.number(.totalPrice) ?? data.number(.lineTotal) ?? data.number(.total) ?? data.number(.price)
+            let photoKeys: [CodingKeys] = [.photo, .imageUrl, .image]
+            photo = (photoKeys.compactMap { try? data.decode(String.self, forKey: $0) }
+                     + photoKeys.compactMap { try? product?.decode(String.self, forKey: $0) })
+                .compactMap(URL.init(string:)).first { $0.scheme == "https" }
         }
 
         enum CodingKeys: String, CodingKey {
             case id, productId, productID = "product_id", product, nameRu, nameEn, name
-            case count, weight, isKilogram, totalPrice, lineTotal, total, price
+            case count, weight, isKilogram, totalPrice, lineTotal, total, price, photo, imageUrl, image
+            case availableWeight, availableCount, minimumWeight, weightStep
         }
     }
 }

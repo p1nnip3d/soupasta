@@ -11,16 +11,26 @@ final class AppModel {
     private var session: FirebaseClient.Session?
     private var restoring = false
     private var syncing = false
+    private var cartMutation = 0
+    private struct StockLimit { let maximum: Int; let expires: Date }
+    private var unavailable: [Int: [Int: StockLimit]] = [:]
+    private(set) var adjustingCart = false
 
     var settings = RecipeSettings()
     var history: [HistoryEntry] = []
     var favorites: [Recipe] = []
+    private(set) var ratings: [String: RecipeRating] = [:]
     var account: FirebaseClient.Account? { session?.account }
     var historyNote = ""
     var isGenerating = false
 
     var addresses: [StoreAddress] = []
-    var addressID: Int?
+    var addressID: Int? {
+        didSet {
+            if oldValue != addressID { cart = nil; loadCartAssociations() }
+        }
+    }
+    private(set) var cartAssociations: [Int: CartAssociation] = [:]
     var cart: StoreCart?
     var storeConnected = false
     var storeBusy = false
@@ -29,8 +39,7 @@ final class AppModel {
 
     init() {
         settings = read("recipe-settings") ?? RecipeSettings()
-        history = read("history-guest") ?? []
-        favorites = read("favorites-guest") ?? []
+        loadLocalHistory()
     }
 
     func restore() async {
@@ -58,20 +67,76 @@ final class AppModel {
         write(value, "recipe-settings")
     }
 
+    var readyRecipes: [Recipe] {
+        guard settings.kitchen.allergies.isEmpty else { return [] }
+        return Recipe.ideas.filter { recipe in
+            (settings.maxTime.map { recipe.time <= $0 } ?? true) &&
+            settings.diets.allSatisfy { diet in
+                switch diet {
+                case "vegetarian": recipe.vegetarian == true
+                case "dairyFree": recipe.dairyFree == true
+                case "glutenFree": recipe.glutenFree == true
+                default: true
+                }
+            }
+        }
+    }
+
+    var recommendations: [Recipe] {
+        let likes = ratings.values.filter(\.liked)
+        guard !likes.isEmpty else { return [] }
+        return Array(readyRecipes.compactMap { recipe -> (Recipe, Int)? in
+            guard ratings[recipe.ratingKey] == nil else { return nil }
+            let score = likes.reduce(0) { $0 + $1.similarity(to: recipe) }
+            return score > 0 ? (recipe, score) : nil
+        }.sorted { $0.1 == $1.1 ? $0.0.title < $1.0.title : $0.1 > $1.1 }.prefix(3).map(\.0))
+    }
+
+    func rate(_ recipe: Recipe, liked: Bool) {
+        let key = recipe.ratingKey
+        ratings[key] = ratings[key]?.liked == liked ? nil : RecipeRating(recipe, liked: liked)
+        write(ratings, "ratings-\(owner)")
+    }
+
+    func revise(_ recipe: Recipe, change: String, servings: Int) async throws -> Recipe? {
+        var options = settings
+        options.servings = min(4, max(1, servings))
+        let request = RecipeRequest(kind: .dish, text: "\(recipe.title) · \(change)", pantry: [])
+        let origin = owner
+        let result = try await generate(request, revision: (recipe, change), options: options)
+        return owner == origin ? result.first : nil
+    }
+
+    func generateMood(_ description: String, answer: String) async throws -> Recipe? {
+        let text = "По настроению · " + description + (answer.isEmpty ? "" : " · " + answer)
+        let request = RecipeRequest(kind: .dish, text: text, pantry: [])
+        let origin = owner
+        let results = try await generate(request, revision: nil, options: settings,
+                                         mood: .init(description: description, answer: answer))
+        return origin == owner ? results.first : nil
+    }
+
     func generate(_ request: RecipeRequest) async throws -> [Recipe] {
+        try await generate(request, revision: nil, options: settings)
+    }
+
+    private func generate(_ request: RecipeRequest, revision: (Recipe, String)?, options: RecipeSettings,
+                          mood: SouPastaAPI.Mood? = nil) async throws -> [Recipe] {
         guard !isGenerating else { return [] }
         isGenerating = true
         defer { isGenerating = false }
         let originatingOwner = owner
-        let values = try await api.recipes(request, settings: settings)
+        let values = try await api.recipes(request, settings: options, revision: revision, mood: mood)
         guard !values.isEmpty else { return [] }
 
         let id = UUID().uuidString.lowercased()
         let recipes = values.enumerated().map { index, value in
             var result = value
             result.historyID = "generated-\(id)-\(index)"
-            result.art = "linear-gradient(135deg,#f6d697,#f5b98d)"
-            result.source = "rusapix"
+            result.art = result.art ?? result.defaultArtwork.gradient
+            result.source = result.source ?? "rusapix"
+            result.artKey = result.illustrationKey
+            result.needsIllustration = result.canLoadIllustration
             result.ingredients = result.ingredients.map {
                 var ingredient = $0
                 ingredient.key = ingredient.key ?? ingredient.name.lowercased()
@@ -104,6 +169,11 @@ final class AppModel {
     }
 
     func isFavorite(_ recipe: Recipe) -> Bool { favorites.contains { $0.id == recipe.id } }
+
+    func illustration(for recipe: Recipe) async -> Data? {
+        guard recipe.canLoadIllustration else { return nil }
+        return try? await api.illustration(for: recipe)
+    }
 
     func signIn(email: String, password: String, register: Bool) async throws {
         let current = try await firebase.signIn(email: email, password: password, register: register)
@@ -193,9 +263,16 @@ final class AppModel {
 
     func refreshCart() async throws {
         guard storeConnected, let id = addressID else { return }
+        let revision = cartMutation
+        let key = cartAssociationsKey(id)
         do {
             let updated = try await api.cart(address: id)
-            if storeConnected, id == addressID { cart = updated }
+            if storeConnected, id == addressID, revision == cartMutation, key == cartAssociationsKey(id) {
+                cart = updated
+                let ids = Set(updated.items.map(\.id))
+                cartAssociations = cartAssociations.filter { ids.contains($0.key) }
+                write(cartAssociations, key)
+            }
         } catch {
             if (error as? ServiceError)?.status == 401 { clearStoreState() }
             throw error
@@ -203,40 +280,134 @@ final class AppModel {
     }
 
     func choices(_ item: Ingredient, recipe: Recipe, servings: Int) async throws -> SouPastaAPI.Options {
+        let address = addressID
         do {
-            return try await api.options(item, in: recipe, scale: Double(servings) / Double(max(1, recipe.servings)),
-                                         allergies: settings.kitchen.allergies)
+            let result = try await api.options(item, in: recipe, scale: Double(servings) / Double(max(1, recipe.servings)),
+                                               allergies: settings.kitchen.allergies, address: address)
+            let products = result.products.filter { product in
+                if let available = product.available, available < product.quantity { return false }
+                return address.map { !isUnavailable(product, address: $0) } ?? true
+            }
+            return .init(products: products,
+                         hint: products.isEmpty && !result.products.isEmpty ? "Магазин не подтвердил наличие по этому адресу." : result.hint)
         } catch {
             if (error as? ServiceError)?.status == 401 { clearStoreState() }
             throw error
         }
     }
 
-    func add(_ product: ProductOption, quantity: Int) async throws {
-        guard storeConnected, let addressID else {
-            throw ServiceError(message: "Сначала выбери адрес доставки в корзине.")
+    func isUnavailable(_ product: ProductOption, address: Int) -> Bool {
+        guard let limit = unavailable[address]?[product.id], limit.expires > Date() else { return false }
+        return product.quantity > limit.maximum
+    }
+
+    func add(_ product: ProductOption, quantity: Int, address: Int, recipe: Recipe) async throws {
+        guard storeConnected, addressID == address else {
+            throw ServiceError(message: "Адрес изменился. Выбери товары для нового адреса.")
+        }
+        let key = cartAssociationsKey(address)
+        do {
+            try await api.add(product, quantity: quantity, address: address)
+            guard key == cartAssociationsKey(address), storeConnected else { return }
+            var stored: [Int: CartAssociation] = read(key) ?? [:]
+            var item = stored[product.id] ?? CartAssociation(photo: nil, recipes: [])
+            item.photo = product.photo ?? item.photo
+            if product.isKilogram {
+                item.minimumWeight = product.minimum
+                item.weightStep = product.step
+            }
+            if !item.recipes.contains(where: { $0.id == recipe.id }) { item.recipes.append(CartRecipe(recipe)) }
+            stored[product.id] = item
+            write(stored, key)
+            cartMutation += 1
+            if addressID == address {
+                cartAssociations = stored
+                cart = nil
+            }
+        } catch {
+            if let failure = error as? ServiceError {
+                if failure.status == 401 { clearStoreState() }
+                if failure.status == 409, key == cartAssociationsKey(address), storeConnected {
+                    let reported = product.isKilogram ? failure.availableWeight : failure.availableCount
+                    let maximum = min(quantity - 1, max(0, reported ?? (quantity - 1)))
+                    unavailable[address, default: [:]][product.id] = StockLimit(maximum: maximum, expires: Date().addingTimeInterval(600))
+                }
+            }
+            throw error
+        }
+    }
+
+    func nextQuantity(_ line: StoreCart.Line, change: Int) -> Int? {
+        let association = cartAssociations[line.id]
+        let minimum = line.isKilogram ? max(1, association?.minimumWeight ?? line.minimumWeight ?? 100) : 1
+        let step = line.isKilogram ? max(1, association?.weightStep ?? line.weightStep ?? 50) : 1
+        if change < 0 { return line.quantity <= minimum ? 0 : max(minimum, line.quantity - step) }
+        let next = max(minimum, line.quantity + step)
+        if let available = line.available, next > available { return nil }
+        return next
+    }
+
+    func adjustQuantity(_ line: StoreCart.Line, change: Int) async throws {
+        guard !adjustingCart, storeConnected, let address = addressID,
+              let current = cart?.items.first(where: { $0.id == line.id }),
+              let quantity = nextQuantity(current, change: change) else { return }
+        let key = cartAssociationsKey(address)
+        adjustingCart = true
+        defer { adjustingCart = false }
+        if quantity == 0 {
+            try await remove(current)
+            return
         }
         do {
-            try await api.add(product, quantity: quantity, address: addressID)
-            cart = nil
-        } catch {
-            if (error as? ServiceError)?.status == 401 { clearStoreState() }
+            let updated = try await api.updateQuantity(current, quantity: quantity, address: address)
+            guard storeConnected, addressID == address, key == cartAssociationsKey(address) else { return }
+            cartMutation += 1
+            if let updated { cart = updated }
+            else { try await refreshCart() }
+        } catch let error as ServiceError {
+            if error.status == 401 { clearStoreState() }
+            if error.status == 409, storeConnected, addressID == address, key == cartAssociationsKey(address) {
+                if error.code == "legacy_store_unavailable" {
+                    // Older servers remove a line when an increase exceeds stock.
+                    try? await api.setQuantity(line.id, weighted: current.isKilogram, quantity: current.quantity, address: address)
+                }
+                cartMutation += 1
+                try? await refreshCart()
+            }
             throw error
         }
     }
 
     func remove(_ line: StoreCart.Line) async throws {
-        guard let id = addressID else { return }
+        guard storeConnected, let id = addressID else { return }
+        let key = cartAssociationsKey(id)
         do {
             let updated = try await api.remove(line.id, address: id)
-            if storeConnected, id == addressID { cart = updated }
+            guard key == cartAssociationsKey(id), storeConnected else { return }
+            var stored: [Int: CartAssociation] = read(key) ?? [:]
+            stored.removeValue(forKey: line.id)
+            write(stored, key)
+            cartMutation += 1
+            if id == addressID { cart = updated; cartAssociations = stored }
         } catch {
             if (error as? ServiceError)?.status == 401 { clearStoreState() }
             throw error
         }
     }
 
+    func cartRecipe(_ id: String) -> Recipe? {
+        Recipe.ideas.first { $0.id == id } ?? favorites.first { $0.id == id }
+            ?? history.lazy.flatMap(\.recipes).first { $0.id == id }
+    }
+
+    private func cartAssociationsKey(_ address: Int) -> String { "cart-recipes-\(owner)-\(address)" }
+
+    private func loadCartAssociations() {
+        cartAssociations = addressID.flatMap { read(cartAssociationsKey($0)) } ?? [:]
+    }
+
     private func clearStoreState() {
+        unavailable = [:]
         storeConnected = false
         defaults.removeObject(forKey: "store-previously-connected")
         addresses = []
@@ -263,6 +434,8 @@ final class AppModel {
     private func loadLocalHistory() {
         history = read("history-\(owner)") ?? []
         favorites = read("favorites-\(owner)") ?? []
+        ratings = read("ratings-\(owner)") ?? [:]
+        loadCartAssociations()
         historyNote = ""
     }
 

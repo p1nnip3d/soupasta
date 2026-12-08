@@ -5,6 +5,8 @@ struct ServiceError: LocalizedError {
     let message: String
     var status = 0
     var code: String? = nil
+    var availableCount: Int? = nil
+    var availableWeight: Int? = nil
 
     var errorDescription: String? { message }
 }
@@ -69,7 +71,10 @@ private enum HTTP {
         guard (200..<300).contains(response.statusCode) else {
             let envelope = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             if let string = envelope?["error"] as? String {
-                throw ServiceError(message: string, status: response.statusCode, code: envelope?["code"] as? String)
+                let missing = envelope?["missingItem"] as? [String: Any]
+                throw ServiceError(message: string, status: response.statusCode, code: envelope?["code"] as? String,
+                                   availableCount: missing?["availableCount"] as? Int,
+                                   availableWeight: missing?["availableWeight"] as? Int)
             }
             let code = (envelope?["error"] as? [String: Any])?["message"] as? String
             throw ServiceError(message: firebaseMessage(code), status: response.statusCode, code: code)
@@ -98,11 +103,26 @@ actor SouPastaAPI {
     private var openingSession: Task<String, Error>?
 
     struct ShopStatus: Decodable { let addresses: [StoreAddress] }
-    struct Options: Decodable { let products: [ProductOption]; let hint: String? }
+    struct Options: Decodable, Sendable { let products: [ProductOption]; let hint: String? }
     private struct MobileSession: Decodable { let token: String }
     private struct Variants: Decodable { let recipes: [Recipe] }
+    struct Mood: Encodable {
+        let description: String
+        let answer: String
+    }
+
     private struct RecipeCall: Encodable {
+        struct Revision: Encodable {
+            let title: String
+            let change: String
+            let ingredients: [Ingredient]
+            let steps: [String]
+            let prepSteps: [String]?
+        }
+
         let dish: String?
+        let revision: Revision?
+        let mood: Mood?
         let pantry: [String]
         let servings: Int
         let maxTime: Int?
@@ -111,8 +131,35 @@ actor SouPastaAPI {
         let kitchen: RecipeSettings.Kitchen
     }
 
-    func recipes(_ input: RecipeRequest, settings: RecipeSettings) async throws -> [Recipe] {
-        let call = RecipeCall(dish: input.kind == .dish ? input.text : nil, pantry: input.pantry,
+    func recipes(_ input: RecipeRequest, settings: RecipeSettings, revision: (Recipe, String)? = nil,
+                 mood: Mood? = nil) async throws -> [Recipe] {
+        let context = revision.map { recipe, change in
+            RecipeCall.Revision(title: recipe.title, change: change, ingredients: recipe.ingredients,
+                                steps: recipe.steps, prepSteps: recipe.prepSteps)
+        }
+        var dish = input.kind == .dish ? input.text : nil
+        var pantry = input.pantry
+        if let context {
+            // Keep the legacy endpoint's dish field within its 100-code-unit limit.
+            let limit = max(0, 98 - context.change.utf16.count)
+            let title = String(context.title.prefix(while: { !$0.isNewline }))
+            let shortTitle = String(decoding: title.utf16.prefix(limit), as: UTF16.self)
+            dish = shortTitle + ": " + context.change
+            pantry = context.ingredients.map(\.name)
+        }
+        if let mood {
+            // Keep enough context for the older server, which only reads dish and pantry.
+            let answer = mood.answer.isEmpty ? "" : " · " + String(decoding: mood.answer.utf16.prefix(30), as: UTF16.self)
+            let prefix = "Блюдо по настроению: "
+            dish = prefix + String(decoding: mood.description.utf16.prefix(max(0, 100 - prefix.utf16.count - answer.utf16.count)),
+                                   as: UTF16.self) + answer
+            pantry = [mood.description, mood.answer].flatMap { text -> [String] in
+                stride(from: 0, to: text.count, by: 75).map { start in
+                    String(text.dropFirst(start).prefix(75))
+                }
+            }
+        }
+        let call = RecipeCall(dish: dish, revision: context, mood: mood, pantry: pantry,
                               servings: settings.servings, maxTime: settings.maxTime, diets: settings.diets,
                               recipeVibe: settings.recipeVibe, kitchen: settings.kitchen)
         let data = try JSONEncoder().encode(call)
@@ -121,6 +168,14 @@ actor SouPastaAPI {
         }
         let response: Variants = try await send("recipes/from-pantry", data: data)
         return response.recipes
+    }
+
+    func illustration(for recipe: Recipe) async throws -> Data? {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "title": recipe.title, "ingredients": recipe.ingredients.prefix(8).map(\.name)
+        ])
+        let data = try await response("recipes/illustration", data: body)
+        return data.isEmpty ? nil : data
     }
 
     func addresses() async throws -> [StoreAddress] {
@@ -136,11 +191,13 @@ actor SouPastaAPI {
         let _: Empty = try await post("login/confirm", ["phone": phone, "code": code])
     }
 
-    func options(_ item: Ingredient, in recipe: Recipe, scale: Double, allergies: [String]) async throws -> Options {
-        try await post("products/options", [
+    func options(_ item: Ingredient, in recipe: Recipe, scale: Double, allergies: [String], address: Int?) async throws -> Options {
+        var parameters: [String: Any] = [
             "name": item.name, "unit": item.unit, "amount": item.amount * scale,
-            "recipeTitle": recipe.title, "allergies": allergies
-        ])
+            "recipeTitle": recipe.title, "allergies": allergies,
+        ]
+        if let address { parameters["addressId"] = address }
+        return try await post("products/options", parameters)
     }
 
     func cart(address: Int) async throws -> StoreCart {
@@ -148,9 +205,30 @@ actor SouPastaAPI {
     }
 
     func add(_ product: ProductOption, quantity: Int, address: Int) async throws {
+        try await setQuantity(product.id, weighted: product.isKilogram, quantity: quantity, address: address)
+    }
+
+    func setQuantity(_ id: Int, weighted: Bool, quantity: Int, address: Int) async throws {
         let _: Empty = try await post("cart/add", [
-            "addressId": address, "productId": product.id, product.isKilogram ? "grams" : "count": quantity
+            "addressId": address, "productId": id, weighted ? "grams" : "count": quantity
         ])
+    }
+
+    func updateQuantity(_ line: StoreCart.Line, quantity: Int, address: Int) async throws -> StoreCart? {
+        do {
+            return try await post("cart/quantity", [
+                "addressId": address, "productId": line.id, "previousQuantity": line.quantity,
+                line.isKilogram ? "grams" : "count": quantity,
+            ])
+        } catch let error as ServiceError where error.status == 404 {
+            do {
+                try await setQuantity(line.id, weighted: line.isKilogram, quantity: quantity, address: address)
+                return nil
+            } catch var legacyError as ServiceError where legacyError.status == 409 {
+                legacyError.code = "legacy_store_unavailable"
+                throw legacyError
+            }
+        }
     }
 
     func remove(_ product: Int, address: Int) async throws -> StoreCart {
@@ -164,7 +242,7 @@ actor SouPastaAPI {
         token = nil
         Keychain.set(nil, for: sessionKey)
         if let previous {
-            let _: Empty? = try? await perform("session/end", data: Data("{}".utf8), token: previous, timeout: 8)
+            _ = try? await perform("session/end", data: Data("{}".utf8), token: previous, timeout: 8)
         }
     }
 
@@ -193,6 +271,10 @@ actor SouPastaAPI {
     }
 
     private func send<T: Decodable>(_ path: String, data: Data) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await response(path, data: data))
+    }
+
+    private func response(_ path: String, data: Data) async throws -> Data {
         let usedToken = try await getToken()
         do {
             return try await perform(path, data: data, token: usedToken)
@@ -205,14 +287,14 @@ actor SouPastaAPI {
         }
     }
 
-    private func perform<T: Decodable>(_ path: String, data: Data, token: String, timeout: TimeInterval = 70) async throws -> T {
+    private func perform(_ path: String, data: Data, token: String, timeout: TimeInterval = 70) async throws -> Data {
         var request = URLRequest(url: Self.base.appending(path: path))
         request.timeoutInterval = timeout
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(token, forHTTPHeaderField: "X-Soupasta-Session")
         request.httpBody = data
-        return try JSONDecoder().decode(T.self, from: await HTTP.send(request))
+        return try await HTTP.send(request)
     }
 }
 

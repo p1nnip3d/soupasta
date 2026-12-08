@@ -5,45 +5,41 @@ struct CartView: View {
     @State private var error = ""
     @State private var loading = false
     var signIn: () -> Void
+    var browse: () -> Void
+    var openRecipe: (Recipe) -> Void
 
     var body: some View {
-        List {
-            Section {
-                if model.storeConnected {
-                    if model.addresses.isEmpty {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                RecipeHeading(title: "Корзина")
+                VStack(alignment: .leading, spacing: 12) {
+                    if !model.storeConnected {
+                        Text("Войди в Yerevan City по SMS, чтобы увидеть свою корзину.")
+                        Button("Войти в Yerevan City", action: signIn)
+                            .buttonStyle(StoreButtonStyle(prominent: true))
+                        Button("Перейти к рецептам", action: browse)
+                            .buttonStyle(StoreButtonStyle())
+                    } else if model.addresses.isEmpty {
                         Text("Добавь адрес доставки в аккаунте магазина.")
                         Link("Открыть Yerevan City", destination: URL(string: "https://yerevan-city.am/")!)
                     } else {
-                        AddressPicker()
-                        if loading { ProgressView("Загружаю корзину…") }
-                        if let cart = model.cart, cart.items.isEmpty { Text("Корзина пока пуста.") }
-                        ForEach(model.cart?.items ?? []) { item in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(item.name)
-                                Text([item.amount, item.cost.map(money)].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .swipeActions {
-                                Button("Убрать", systemImage: "trash", role: .destructive) {
-                                    Task {
-                                        do { try await model.remove(item) }
-                                        catch { self.error = error.localizedDescription }
-                                    }
-                                }
-                            }
+                        AddressPicker().disabled(model.adjustingCart)
+                        Button(loading ? "Обновляю корзину…" : "Обновить корзину", systemImage: "arrow.clockwise") {
+                            Task { await refresh() }
                         }
-                        if let total = model.cart?.total { LabeledContent("Товары", value: money(total)) }
+                        .buttonStyle(StoreButtonStyle())
+                        .disabled(loading || model.adjustingCart)
+                        if let cart = model.cart { CartItemsView(cart: cart, openRecipe: openRecipe) }
                     }
-                } else {
-                    Text("Войди по SMS, чтобы увидеть свои покупки.")
-                    Button("Войти в Yerevan City", systemImage: "person.crop.circle", action: signIn)
+                    if !error.isEmpty { Text(error).foregroundStyle(RecipeStyle.error) }
                 }
-                if !error.isEmpty { Text(error).foregroundStyle(.secondary) }
-            } header: {
-                Text("Корзина").font(.largeTitle.bold()).textCase(nil).foregroundStyle(.primary)
-                    .accessibilityAddTraits(.isHeader)
+                .font(RecipeStyle.font(14, relativeTo: .subheadline))
+                .foregroundStyle(RecipeStyle.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .modifier(RecipePageMargins())
         }
+        .background(RecipeStyle.paper)
         .task(id: model.addressID) { await refresh() }
         .refreshable { await refresh() }
     }
@@ -115,7 +111,12 @@ struct StoreSignInView: View {
             } footer: {
                 Text("Аккаунта Yerevan City достаточно для подбора товаров и покупок.")
             }
+            .listRowBackground(RecipeStyle.surface)
         }
+        .scrollContentBackground(.hidden)
+        .background(RecipeStyle.paper.ignoresSafeArea())
+        .tint(RecipeStyle.accent)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .navigationTitle("Yerevan City")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -133,158 +134,6 @@ struct StoreSignInView: View {
             do { try await action() }
             catch { message = error.localizedDescription }
         }
-    }
-}
-
-struct RecipeShoppingView: View {
-    struct Purchase {
-        let product: ProductOption
-        let quantity: Int
-    }
-
-    @Environment(AppModel.self) private var model
-    let recipe: Recipe
-    let servings: Int
-    @State private var selected: [Int: Purchase] = [:]
-    @State private var added = Set<Int>()
-    @State private var saving = false
-    @State private var message = ""
-
-    var body: some View {
-        List {
-            if !model.storeConnected {
-                NavigationLink("Войти в Yerevan City") { StoreSignInView() }
-            } else {
-                Section {
-                    if model.addresses.isEmpty {
-                        Link("Добавить адрес в Yerevan City", destination: URL(string: "https://yerevan-city.am/")!)
-                    } else {
-                        AddressPicker()
-                    }
-                }
-                Section("Ингредиенты") {
-                    ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { index, ingredient in
-                        if added.contains(index) {
-                            Label(ingredient.name + " · в корзине", systemImage: "checkmark.circle")
-                        } else {
-                            NavigationLink {
-                                ProductOptionsView(ingredient: ingredient, recipe: recipe, servings: servings, selected: selected[index]) {
-                                    selected[index] = $0
-                                }
-                            } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(ingredient.name)
-                                    if let selection = selected[index] {
-                                        Text(selection.product.name).font(.footnote).foregroundStyle(.secondary)
-                                    } else {
-                                        Text(ingredient.measure(scale: Double(servings) / Double(max(1, recipe.servings))))
-                                            .font(.footnote).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .disabled(saving)
-                        }
-                    }
-                }
-                if !selected.isEmpty {
-                    Section {
-                        Button("Добавить выбранное (\(selected.count))", systemImage: "cart.badge.plus") {
-                            Task { await addSelected() }
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(model.addressID == nil || saving)
-                        LabeledContent("Примерно", value: money(selected.values.reduce(0) { $0 + $1.product.cost($1.quantity) }))
-                    }
-                }
-            }
-            if saving { ProgressView("Добавляю…") }
-            if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
-        }
-        .navigationTitle("Покупки по рецепту")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func addSelected() async {
-        guard !saving else { return }
-        saving = true
-        defer { saving = false }
-        message = ""
-        do {
-            for index in selected.keys.sorted() {
-                guard let choice = selected[index] else { continue }
-                try await model.add(choice.product, quantity: choice.quantity)
-                selected.removeValue(forKey: index)
-                added.insert(index)
-            }
-            message = "Выбранные продукты добавлены в корзину."
-        } catch { message = error.localizedDescription }
-    }
-}
-
-private struct ProductOptionsView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let ingredient: Ingredient
-    let recipe: Recipe
-    let servings: Int
-    let selected: RecipeShoppingView.Purchase?
-    var choose: (RecipeShoppingView.Purchase) -> Void
-    @State private var products: [ProductOption] = []
-    @State private var quantities: [Int: Int] = [:]
-    @State private var loading = true
-    @State private var message = ""
-
-    var body: some View {
-        List {
-            if loading { ProgressView("Смотрю каталог…") }
-            if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
-            ForEach(products) { product in
-                Section {
-                    HStack(alignment: .top, spacing: 12) {
-                        if let url = product.photo {
-                            AsyncImage(url: url) { image in image.resizable().scaledToFit() }
-                            placeholder: { Image(systemName: "basket").foregroundStyle(.secondary) }
-                            .frame(width: 48, height: 48)
-                            .accessibilityHidden(true)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(product.name)
-                            Text(money(product.price) + (product.isKilogram ? " за кг" : " за упаковку"))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    Stepper(value: quantity(for: product), in: product.minimum...max(10_000, product.quantity + product.step),
-                            step: product.step) {
-                        let amount = quantities[product.id] ?? product.quantity
-                        LabeledContent(product.isKilogram ? "\(amount) г" : "\(amount) уп.", value: money(product.cost(amount)))
-                    }
-                    Button("Выбрать") {
-                        choose(.init(product: product, quantity: quantities[product.id] ?? product.quantity))
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .navigationTitle(ingredient.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
-        .refreshable { await load() }
-    }
-
-    private func quantity(for product: ProductOption) -> Binding<Int> {
-        Binding(get: { quantities[product.id] ?? product.quantity }, set: { quantities[product.id] = $0 })
-    }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            let options = try await model.choices(ingredient, recipe: recipe, servings: servings)
-            products = options.products
-            message = options.hint ?? ""
-            if products.isEmpty && message.isEmpty { message = "Подходящих товаров пока нет." }
-            if let selected { quantities[selected.product.id] = selected.quantity }
-        } catch { if !Task.isCancelled { message = error.localizedDescription } }
     }
 }
 

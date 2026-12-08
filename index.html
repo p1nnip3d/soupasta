@@ -1603,14 +1603,18 @@
               <button type="button" class="recipe-mode-button is-active" data-recipe-mode-button="dish" aria-pressed="true">Знаю блюдо</button>
               <button type="button" class="recipe-mode-button" data-recipe-mode-button="pantry" aria-pressed="false">Есть продукты</button>
             </div>
-            <p class="recipe-mode-hint" id="recipeModeHint">Напиши, что хочется приготовить</p>
+            <p class="recipe-mode-hint" id="recipeModeHint">
+              <span data-hint-mode="dish">Напиши, что хочется приготовить</span>
+              <span data-hint-mode="pantry">Перечисли продукты через запятую или добавляй по одному</span>
+            </p>
             <form class="dish-maker-form recipe-entry-form" id="dishPromptForm">
               <div class="ingredient-box recipe-entry-input" id="ingredientBox">
                 <textarea class="dish-maker-input" id="ingredientInput" rows="3" maxlength="100" autocomplete="off" placeholder="Например, паста с лососем" aria-label="Название блюда"></textarea>
+                <div class="recipe-chips" id="recipeChips"></div>
               </div>
               <div class="dish-maker-controls">
                 <button class="vibe-menu-toggle" id="recipeVibeButton" type="button" aria-controls="recipeVibePanel" aria-expanded="false" aria-label="Вайб рецепта"><span data-ui-icon="sparkle" aria-hidden="true"></span><span>Вайб</span><span class="vibe-menu-chevron" aria-hidden="true">⌄</span><span class="recipe-settings-indicator" id="recipeSettingsIndicator" aria-hidden="true" hidden></span></button>
-                <button class="dish-maker-submit" id="sharedRecipeSubmit" type="submit"><span data-ui-icon="sparkle" aria-hidden="true"></span><span id="sharedRecipeSubmitLabel">Собрать рецепт</span></button>
+                <button class="dish-maker-submit" id="sharedRecipeSubmit" type="submit"><span data-ui-icon="cookingPot" aria-hidden="true"></span><span id="sharedRecipeSubmitLabel">Собрать рецепт</span></button>
               </div>
               <section class="recipe-vibe" id="recipeVibePanel" aria-labelledby="recipeSettingsTitle" hidden>
                 <div class="recipe-vibe-top">
@@ -1653,7 +1657,7 @@
                 <button class="store-action kitchen-settings-shortcut" type="button" id="kitchenSettingsShortcut">Моя кухня · приборы и аллергии</button>
               </section>
             </form>
-            <div class="pantry-options" id="pantryForm" hidden>
+            <div class="pantry-options" id="pantryForm" inert aria-hidden="true">
               <div class="finder">
               <div class="suggestion-row recipe-entry-suggestions">
                 <span>Добавить:</span>
@@ -1661,9 +1665,6 @@
                 <button class="suggestion" type="button" data-ingredient="помидоры">помидоры</button>
                 <button class="suggestion" type="button" data-ingredient="картофель">картофель</button>
                 <button class="suggestion" type="button" data-ingredient="курица">курица</button>
-              </div>
-              <div class="action-row" style="grid-column:1 / -1; padding:0 30px 25px; margin:0;">
-                <button class="random-button" id="randomButton" type="button"><span data-ui-icon="shuffle"></span>Удиви меня</button>
               </div>
               </div>
             <p class="pantry-status" id="pantryStatus" role="status"></p>
@@ -1674,6 +1675,25 @@
             </section>
             </div>
           </section>
+          <div class="home-mood" id="homeMood">
+            <details>
+              <summary class="store-action mood-action"><span data-ui-icon="sparkle" aria-hidden="true"></span>По настроению</summary>
+              <form class="mood-options" id="moodForm">
+                <label>Чего тебе сейчас хочется?
+                  <textarea name="description" rows="3" maxlength="200" placeholder="Хочется чего-то тёплого и простого после долгого дня" required></textarea>
+                </label>
+                <label id="moodFollowup" hidden><span id="moodQuestion"></span>
+                  <input name="answer" maxlength="120" placeholder="Напиши короткий ответ">
+                </label>
+                <div class="recipe-feedback-actions">
+                  <button class="store-action primary-small" type="submit">Подобрать блюдо</button>
+                  <button class="store-action" type="submit" id="moodSkip" value="skip" hidden>Пропустить вопрос</button>
+                </div>
+                <p id="moodStatus" role="status"></p>
+              </form>
+            </details>
+            <button class="store-action mood-action" id="randomButton" type="button"><span data-ui-icon="shuffle"></span>Удиви меня</button>
+          </div>
           <div class="dish-maker-feedback" id="dishPromptFeedback" role="status" aria-live="polite" aria-atomic="true" hidden>
             <span class="dish-maker-feedback-icon" data-ui-icon="cookingPot" aria-hidden="true"></span>
             <div class="dish-maker-feedback-copy">
@@ -1700,12 +1720,16 @@
           <button class="store-action" id="importGuestHistory" type="button" hidden>Синхронизировать рецепты с этого устройства</button>
           <button class="store-action" id="retryHistorySync" type="button" hidden>Повторить синхронизацию</button>
         </div>
+        <section class="recommended-recipes" id="recommendations" hidden aria-labelledby="recommendationsTitle">
+          <h2 id="recommendationsTitle">Для тебя</h2>
+          <div class="recipe-grid" id="recommendedGrid"></div>
+        </section>
         <div class="recipe-grid" id="recipeGrid" aria-live="polite"></div>
       </section>
       <section class="recipe-details" id="recipeDetails" aria-labelledby="recipeTitle" hidden></section>
       <section class="results cart-view" id="cartView" aria-labelledby="cartTitle" hidden>
         <div class="results-top"><h1 id="cartTitle" tabindex="-1">Корзина</h1><p class="results-caption">Продукты из рецептов, добавленные в корзину Yerevan City.</p></div>
-        <div class="shopping-box" id="cartPanel" aria-label="Корзина продуктов"></div>
+        <div class="cart-panel" id="cartPanel" aria-label="Корзина продуктов"></div>
       </section>
     </main>
     <footer><span>Приятного аппетита! <i class="footer-heart" data-ui-icon="heart" aria-hidden="true"></i></span></footer>
@@ -1787,6 +1811,8 @@
 
   <script type="module">
     import {connectRecipeAccount, createRecipeHistory} from '/recipe-account.mjs';
+    import {addCartRecipe, cartLineQuantity, cartProductId, groupCart, nextCartQuantity, visibleCartEntries} from '/cart-display.mjs';
+    import {cookingTips, ratingFor, ratingKey, recommendRecipes} from '/recipe-experience.mjs';
     import {kitchenList, missingKitchenEquipment, recipeAllergy} from '/kitchen-preferences.mjs';
     import {catalogText, storeIngredientKey, storeProductHint, storeMinimum, storeStep, roundPurchaseQuantity, storePurchaseCost, findProductOptions} from '/catalog-matching.mjs';
     const firebaseConfig = typeof __FIREBASE_CONFIG__ === 'undefined' ? null : __FIREBASE_CONFIG__;
@@ -1989,7 +2015,6 @@
     const pantryForm = document.getElementById('pantryForm');
     const recipeEntry = document.getElementById('recipeEntry');
     const recipeModeButtons = document.querySelectorAll('[data-recipe-mode-button]');
-    const recipeModeHint = document.getElementById('recipeModeHint');
     const sharedRecipeSubmitLabel = document.getElementById('sharedRecipeSubmitLabel');
     const recipeVibeButton = document.getElementById('recipeVibeButton');
     const recipeVibePanel = document.getElementById('recipeVibePanel');
@@ -2004,6 +2029,7 @@
     const pantryResults = document.getElementById('pantryResults');
     const pantryRecipeGrid = document.getElementById('pantryRecipeGrid');
     const ingredientBox = document.getElementById('ingredientBox');
+    const recipeChips = document.getElementById('recipeChips');
     const recipeGrid = document.getElementById('recipeGrid');
     const recipeDetails = document.getElementById('recipeDetails');
     const cartView = document.getElementById('cartView');
@@ -2019,13 +2045,29 @@
     const openPreparedRecipe = document.getElementById('openPreparedRecipe');
     const navigationLinks = document.querySelectorAll('#mainNavigation .tab-link');
     let activeSection = 'home';
+    let lastSurprise;
+    let cartChanges = 0;
+    const recommendedGrid = document.getElementById('recommendedGrid');
+    const recommendationPanel = document.getElementById('recommendations');
+    const refinementOptions = [
+      ['Быстрее', 'Упрости приготовление, чтобы оно заняло меньше времени.'],
+      ['Подешевле', 'Подбери более доступные ингредиенты.'],
+      ['Меньше посуды', 'Адаптируй рецепт для одной кастрюли или сковороды.'],
+    ];
+    function recipeRatings() {
+      try {
+        const ratings = JSON.parse(localStorage.getItem(ratingsKey()) || '{}');
+        return Object.fromEntries(Object.entries(ratings).filter(([, rating]) =>
+          typeof rating?.liked === 'boolean' && Array.isArray(rating.ingredients)));
+      } catch { return {}; }
+    }
+    function ratingsKey() { return 'soupasta.ratings.' + (recipeHistory.owner || 'guest'); }
     let recipeResults = null;
     const historyDate = new Intl.DateTimeFormat('ru-RU', {dateStyle:'medium', timeStyle:'short'});
     const recipeHistory = createRecipeHistory(refreshHistory);
     let displayedHistoryOwner = null;
     let preparedRecipe = null;
     let currentRecipe = null;
-    let lastCartRecipe = null;
     let currentServings = 2;
     const API_TOKEN = typeof __APP_API_TOKEN__ === 'undefined' ? '' : __APP_API_TOKEN__;
     const dishImageAvailable = '__DISH_IMAGE_ENABLED__' === 'true';
@@ -2035,11 +2077,12 @@
     const store = {
       connected: false, addresses: [], addressId: '', loginStep: 'phone', phone: '',
       message: '', messageType: '', productsByKey: {}, searchInfoByKey: {}, selections: {}, searchStarted: false,
-      searchRequest: null, adding: false, cart: null, cartLoading: false,
+      searchRequest: null, adding: false, cart: null, cartLoading: false, updatingCart: false,
       linked: false, linkExpired: false, phoneSuffix: '', linkBusy: false, linkMessage: '', linkError: false
     };
     let shopOwner = null;
     let shopVersion = 0;
+    const unavailableAtAddress = new Map();
     const accountDialog = document.getElementById('accountDialog');
     const kitchenForm = document.getElementById('kitchenForm');
     const kitchenSettings = document.getElementById('kitchenSettings');
@@ -2084,11 +2127,11 @@
     }
     function removeIngredient(index) { ingredientKeys.splice(index, 1); renderIngredientChips(); }
     function renderIngredientChips() {
-      ingredientBox.querySelectorAll('.ingredient-chip').forEach(node => node.remove());
+      recipeChips.replaceChildren();
       ingredientKeys.forEach((item, index) => {
         const chip = document.createElement('span'); chip.className = 'ingredient-chip';
         chip.innerHTML = `${escapeHtml(item.name)} <button type="button" aria-label="Убрать ${escapeHtml(item.name)}" data-remove="${index}">${pixelIcon('close')}</button>`;
-        ingredientBox.insertBefore(chip, ingredientInput);
+        recipeChips.append(chip);
       });
     }
     function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
@@ -2212,6 +2255,7 @@
       if (section === 'home') return;
       if (section === 'cart') {
         renderCartView();
+        if (store.connected && !store.cart) void refreshCart();
         return;
       }
 
@@ -2236,7 +2280,13 @@
       document.getElementById('historyAccountActions').hidden = !importGuests && !retry;
       document.getElementById('importGuestHistory').hidden = !importGuests;
       document.getElementById('retryHistorySync').hidden = !retry;
-      recipeGrid.innerHTML = section === 'history' ? historyCards() : recipeCards(content.list, content.mode);
+      const recommended = content.mode === 'ideas' && !isSearch
+        ? recommendRecipes(filteredRecipes(), recipeRatings()) : [];
+      const recommendedIds = new Set(recommended.map(recipe => recipe.id));
+      recommendationPanel.hidden = !recommended.length;
+      recommendedGrid.innerHTML = recommended.length ? recipeCards(recommended) : '';
+      recipeGrid.innerHTML = section === 'history' ? historyCards()
+        : recipeCards(content.list.filter(recipe => !recommendedIds.has(recipe.id)), content.mode);
     }
     function refreshHistory(ownerChanged = false) {
       if (ownerChanged) {
@@ -2307,10 +2357,18 @@
       renderLocation(true);
     }
     function surpriseMe() {
-      const list = filteredRecipes();
+      const ratings = recipeRatings();
+      const matches = filteredRecipes().filter(recipe => ratings[ratingKey(recipe)]?.liked !== false);
+      const alternatives = matches.filter(recipe => recipe.id !== lastSurprise);
+      const list = alternatives.length ? alternatives : matches;
       const pick = list[Math.floor(Math.random() * list.length)];
-      recipeResults = {title:'Вот идея!', list:pick ? [pick] : [], mode:'ideas'};
-      navigateToSection('recipes');
+      if (!pick) {
+        updateDishPromptFeedback('error', 'Подходящей идеи пока нет', 'Попробуй другое настроение или собери свой рецепт.');
+        return;
+      }
+      resetDishPromptFeedback();
+      lastSurprise = pick.id;
+      openRecipe(pick.id);
     }
     function toggleFavorite(button) {
       const id = button.dataset.favorite;
@@ -2385,7 +2443,8 @@
         description: data.description,
         ingredients: data.ingredients.map(item => ({...item, key:canonicalize(item.name)})),
         prepSteps: data.prepSteps || [],
-        steps: data.steps
+        steps: data.steps,
+        tips: data.tips || [],
       };
     }
     function formatAmount(amount, unit, scale) {
@@ -2407,7 +2466,6 @@
     function showRecipe(selectedRecipe) {
       resetDishIllustration();
       currentRecipe = {...selectedRecipe, ingredients:mergeRecipeIngredients(selectedRecipe.ingredients)};
-      lastCartRecipe = {id:selectedRecipe.id, title:selectedRecipe.title};
       currentServings = historyEntryFor(selectedRecipe.id) ? selectedRecipe.servings : Number(recipeServingsSelect.value) || 2;
       resetStoreProducts();
       store.message = '';
@@ -2462,6 +2520,7 @@
         : currentRecipe.source === 'local' ? 'Встроенный рецепт' : 'Готовый рецепт приложения';
       const allergy = recipeAllergy(currentRecipe, kitchen.allergies);
       const prepSteps = currentRecipe.prepSteps || [];
+      const tips = cookingTips(currentRecipe);
       recipeDetails.innerHTML = `
         <article class="recipe-sheet">
         <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
@@ -2479,6 +2538,28 @@
               ${prepSteps.length ? `<section class="recipe-prep"><h3>Подготовка продуктов</h3><ol class="steps">${prepSteps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol></section>` : ''}
               <section><h3>Как приготовить</h3><ol class="steps">${currentRecipe.steps.map(step=>`<li>${escapeHtml(step)}</li>`).join('')}</ol></section>
             </div></div>
+          ${tips.length ? `<aside class="recipe-tips" aria-labelledby="recipeTipsTitle">
+            <h3 id="recipeTipsTitle">Чтобы получилось</h3>
+            <ul>${tips.map(tip => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>
+          </aside>` : ''}
+          <details class="recipe-refine">
+            <summary>Доработать рецепт</summary>
+            <form data-refine-form>
+              <div class="recipe-feedback-actions">
+                ${refinementOptions.map(([label, value]) => `<button type="button" class="store-action" data-refine-preset="${escapeHtml(value)}">${escapeHtml(label)}</button>`).join('')}
+              </div>
+              <label>Что изменить?<textarea name="change" maxlength="160" rows="2" required></textarea></label>
+              <button class="store-action" type="submit">Собрать новый вариант</button>
+              <p role="status" data-refine-status></p>
+            </form>
+          </details>
+          <section class="recipe-rating" aria-labelledby="recipeRatingTitle">
+            <h3 id="recipeRatingTitle">Как тебе рецепт?</h3>
+            <div class="recipe-feedback-actions">
+              ${[[true, 'Нравится'], [false, 'Не моё']].map(([liked, label]) =>
+                `<button type="button" class="store-action" data-recipe-rating="${liked}" aria-pressed="${recipeRatings()[ratingKey(currentRecipe)]?.liked === liked}">${label}</button>`).join('')}
+            </div>
+          </section>
           <section class="shopping-box" aria-label="Список покупок">
             <div><span class="shopping-eyebrow">Yerevan City · каталог магазина</span><h3>Список покупок</h3><p class="shopping-copy">${escapeHtml(shoppingCopy)}</p></div>
             <a class="store-link" href="https://yerevan-city.am/shop/categories" target="_blank" rel="noopener noreferrer">Открыть каталог ${pixelIcon('external')}</a>
@@ -2499,6 +2580,7 @@
           const error = new Error(result.error || 'Не удалось выполнить запрос к магазину.');
           error.status = response.status;
           error.code = typeof result.code === 'string' ? result.code : '';
+        error.missingItem = result.missingItem;
           throw error;
         }
         return result;
@@ -2528,6 +2610,7 @@
       if (!storeLinkAvailable || (shopOwner?.uid ?? null) === uid) return;
       shopOwner = uid ? {uid, getToken} : null;
       shopVersion++;
+      unavailableAtAddress.clear();
       clearStoreView();
       Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', linkBusy:false, linkMessage:'', linkError:false});
       renderAccountStore();
@@ -2537,7 +2620,7 @@
     }
     function clearStoreView() {
       resetStoreProducts();
-      Object.assign(store, {connected:false, addresses:[], addressId:'', loginStep:'phone', phone:'', message:'', messageType:'', adding:false, cart:null, cartLoading:false});
+      Object.assign(store, {connected:false, addresses:[], addressId:'', loginStep:'phone', phone:'', message:'', messageType:'', adding:false, cart:null, cartLoading:false, updatingCart:false});
     }
     async function loadStoreLink() {
       if (!shopOwner || store.linkBusy) return;
@@ -2687,12 +2770,15 @@
       html += '<small class="shopping-note">Показываем до трёх подходящих вариантов и сравниваем стоимость покупки с учётом упаковок и веса. Наличие и итоговую стоимость магазин проверяет по адресу.</small>';
       if (kitchen.allergies.length) html += '<small class="shopping-note">Проверь состав и предупреждения о следах аллергенов на упаковке.</small>';
       box.innerHTML = html;
-      box.querySelectorAll('.store-product-photo').forEach(image => image.addEventListener('error', () => {
+      showPhotoFallbacks(box);
+      renderCartView();
+    }
+    function showPhotoFallbacks(container) {
+      container.querySelectorAll('.store-product-photo').forEach(image => image.addEventListener('error', () => {
         const fallback = image.nextElementSibling;
         image.remove();
         if (fallback) fallback.hidden = false;
       }, {once:true}));
-      renderCartView();
     }
     function renderStoreProductGroup(item) {
       const ingredientKey = storeIngredientKey(item);
@@ -2708,7 +2794,7 @@
         if (!store.searchStarted) html += '<p class="store-message">Нажми «Найти варианты товаров».</p>';
         else if (searchInfo?.error) html += '<p class="store-message error">Не удалось проверить каталог для этого продукта. Попробуй обновить варианты.</p>';
         else if (searchInfo?.catalogCount) html += '<p class="store-message">Подходящие товары среди результатов поиска не нашлись.</p>';
-        else html += '<p class="store-message">Каталог не вернул товаров по запросам ' + (searchInfo?.queries?.length ? searchInfo.queries.map(query => '«' + escapeHtml(query) + '»').join(', ') : 'для этого продукта') + '.</p>';
+        else html += '<p class="store-message">Нет подходящего товара в нужном количестве для этого адреса.</p>';
         html += '</section>';
         return html;
       }
@@ -2748,32 +2834,75 @@
       const icons = { shrimp:'shrimp', milk:'milk', cream:'milk', coconutMilk:'milk', cheese:'cheese', lemon:'lemon', garlic:'garlic', greens:'greens', mushroom:'mushroom', potato:'potato', tomato:'tomato', carrot:'carrot', onion:'onion', cucumber:'cucumber', pepper:'pepper', oil:'oil', banana:'banana', egg:'egg', eggs:'egg' };
       return pixelIllustration(icons[key] || 'basket','pixel-art');
     }
+    function selectableStoreQuantity(product, wanted) {
+      const quantity = roundPurchaseQuantity(product, wanted);
+      const available = product.isKilogram ? product.stockDetails?.availableWeight : product.stockDetails?.availableCount;
+      if (available == null) return quantity;
+      const minimum = storeMinimum(product);
+      const step = storeStep(product);
+      const maximum = minimum + Math.max(0, Math.floor((available - minimum) / step)) * step;
+      return Math.min(quantity, maximum);
+    }
     function storePurchaseLabel(product, quantity) {
       const amount = product.isKilogram ? `${quantity} г` : `${quantity} уп.`;
       return `За ${amount} · ${storeMoney(storePurchaseCost(product, quantity))}`;
     }
+    function cartEntriesKey(address = store.addressId) {
+      return 'soupasta.cart-recipes.' + (shopOwner?.uid || 'guest') + '.' + address;
+    }
+    function readCartEntries(key) {
+      try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; }
+      catch { return {}; }
+    }
+    function saveCartEntries(key, entries) {
+      try { localStorage.setItem(key, JSON.stringify(entries)); } catch {}
+    }
     function renderStoreCart() {
-      if (!store.cart) return '';
       const cart = store.cart;
+      if (!cart) return '';
       const items = Array.isArray(cart.items) ? cart.items : [];
-      const count = document.getElementById('cartCount');
-      count.textContent = items.length;
-      count.hidden = items.length === 0;
-      let html = '<section class="store-cart"><div class="store-cart-header"><h4>Корзина Yerevan City</h4><span>' + items.length + ' поз.</span></div>';
-      if (!items.length) html += '<p class="store-message">В корзине пока нет товаров.</p>';
-      html += items.map(item => {
+      const entries = readCartEntries(cartEntriesKey());
+      const groups = groupCart(items, entries);
+      const recipeLink = recipe => findRecipe(recipe.id)
+        ? `<button type="button" class="store-action cart-recipe-link" data-cart-open-recipe="${escapeHtml(recipe.id)}">Открыть рецепт</button>` : '';
+      const card = ({item, id, recipes, photo}, shared) => {
         const product = item.product || {};
-        const id = item.productId ?? item.product_id ?? product.id ?? item.id;
         const name = item.nameRu || item.name || product.nameRu || product.nameEn || ('Товар ' + id);
-        const quantity = item.isKilogram ? (item.weight || item.count || 0) + ' г' : ((item.count || 0) + ' шт.');
+        const amount = cartLineQuantity(item, entries[id]);
+        const quantity = amount.quantity + (amount.weighted ? ' г' : ' шт.');
+        const busy = store.updatingCart || store.cartLoading || store.adding;
+        const canIncrease = nextCartQuantity(item, entries[id], 1) !== null;
         const total = item.totalPrice ?? item.lineTotal ?? item.total ?? item.price;
-        return '<div class="store-cart-line"><span>' + escapeHtml(name) + (quantity ? ' · ' + escapeHtml(quantity) : '') + (item.isMissing ? ' · нет в наличии' : '') + '</span><span>' + (total !== undefined ? storeMoney(total) : '') + ' <button class="store-cart-remove" type="button" data-store-remove="' + escapeHtml(id) + '">Убрать</button></span></div>';
-      }).join('');
-      if (items.length || cart.totalPrice !== undefined) {
-        html += '<div class="store-cart-total"><span>Товары</span><span>' + storeMoney(cart.totalPrice) + '</span></div>';
-        html += '<div class="store-cart-total"><span>Доставка</span><span>' + storeMoney(cart.deliveryFee) + '</span></div>';
-      }
-      return html + '</section>';
+        const fallback = `<span class="store-product-fallback" ${photo ? 'hidden' : ''}>${pixelIllustration('basket', 'pixel-art')}</span>`;
+        return `<article class="cart-product">
+          <div class="cart-product-art" aria-hidden="true">${photo ? `<img class="store-product-photo" src="${escapeHtml(photo)}" alt="" loading="lazy">` : ''}${fallback}</div>
+          <div class="cart-product-info">
+            <strong>${escapeHtml(name)}</strong>
+            ${total == null ? '' : `<b class="cart-product-price">${storeMoney(total)}</b>`}
+            ${shared ? `<p class="cart-uses">К рецептам: ${recipes.map(recipe => escapeHtml(recipe.title)).join(' · ')}</p>` : ''}
+          </div>
+          <div class="cart-quantity">
+            <button type="button" data-cart-change="-1" data-cart-item="${escapeHtml(id)}" ${busy ? 'disabled' : ''}
+              aria-label="${escapeHtml('Уменьшить количество: ' + name)}">−</button>
+            <span>${escapeHtml(quantity)}</span>
+            <button type="button" data-cart-change="1" data-cart-item="${escapeHtml(id)}" ${busy || !canIncrease ? 'disabled' : ''}
+              aria-label="${escapeHtml('Увеличить количество: ' + name)}">+</button>
+          </div>
+        </article>`;
+      };
+      return `<section class="cart-groups" aria-label="Товары в корзине">
+        ${!items.length ? '<p class="store-message">В корзине пока нет товаров.</p>' : ''}
+        ${groups.map(({recipe, shared, products}) => `<section class="cart-recipe-group">
+          <div class="cart-recipe-heading">
+            ${recipe ? `<span class="cart-recipe-art" aria-hidden="true">${pixelIllustration(recipe.artKey || 'dinner','pixel-art')}</span>` : ''}
+            <h5>${escapeHtml(recipe?.title || (shared ? 'Для нескольких рецептов' : 'Другие покупки'))}</h5>
+            ${recipe ? recipeLink(recipe) : ''}
+          </div>
+          <div class="cart-products">${products.map(product => card(product, shared)).join('')}</div>
+        </section>`).join('')}
+        ${cart.totalPrice == null ? '' : `<div class="store-cart-total"><span>Товары</span><span>${storeMoney(cart.totalPrice)}</span></div>`}
+        ${cart.deliveryFee == null ? '' : `<div class="store-cart-total"><span>Доставка</span><span>${storeMoney(cart.deliveryFee)}</span></div>`}
+      </section>`;
     }
     function renderCartView() {
       if (!cartPanel) return;
@@ -2781,24 +2910,22 @@
       const count = document.getElementById('cartCount');
       count.textContent = items.length;
       count.hidden = !items.length;
-      let html = '<div><span class="shopping-eyebrow">Yerevan City · покупки по рецепту</span><h3>Твоя корзина</h3>';
-      if (lastCartRecipe) html += '<p class="shopping-copy">Последний рецепт: ' + escapeHtml(lastCartRecipe.title) + '.</p>';
-      else html += '<p class="shopping-copy">Добавляй продукты из рецептов, чтобы собрать список покупок.</p>';
-      html += '</div>';
+      let html = '';
       if (!store.connected) {
         html += '<p class="store-message">Войди в Yerevan City по SMS, чтобы увидеть свою корзину.</p><button class="store-action primary-small" type="button" data-store-manage>Войти в Yerevan City</button>';
       } else if (!store.addressId) {
-        html += '<p class="store-message">Выбери адрес доставки в разделе рецепта, чтобы проверить корзину.</p>';
+        html += '<p class="store-message">Добавь адрес доставки в аккаунте магазина.</p>';
       } else {
-        html += '<div class="cart-view-actions"><button class="store-action" type="button" data-cart-refresh ' + (store.cartLoading ? 'disabled' : '') + '>' + (store.cartLoading ? 'Обновляем…' : 'Обновить корзину') + '</button>';
-        if (lastCartRecipe && findRecipe(lastCartRecipe.id)) html += '<button class="store-action primary-small" type="button" data-cart-open-recipe="' + escapeHtml(lastCartRecipe.id) + '">Подобрать продукты к рецепту</button>';
-        html += '</div>';
-        html += store.cart ? renderStoreCart() : '<p class="store-message">Нажми «Обновить корзину», чтобы загрузить товары из магазина.</p>';
-        if (!items.length && store.cart) html += '<p class="shopping-copy">Пока пусто. Открой рецепт и добавь в корзину подходящие продукты.</p>';
+        const options = store.addresses.map(address =>
+          `<option value="${escapeHtml(address.id)}" ${String(address.id) === store.addressId ? 'selected' : ''}>${escapeHtml(storeAddressLabel(address))}</option>`).join('');
+        html += `<div class="store-address-row"><label>Адрес доставки<select class="store-address-select" data-cart-address ${store.cartLoading || store.updatingCart ? 'disabled' : ''}>${options}</select></label>
+          <button class="store-action" type="button" data-cart-refresh ${store.cartLoading || store.updatingCart ? 'disabled' : ''}>${store.cartLoading ? 'Обновляю…' : 'Обновить корзину'}</button></div>`;
+        html += store.cart ? renderStoreCart() : '';
       }
-      if (!store.connected || !store.addressId) html += '<a class="store-action primary-small cart-recipes-link" href="#recipes" data-section="recipes">Перейти к рецептам</a>';
-      if (store.message) html += '<p class="store-message ' + escapeHtml(store.messageType) + '" role="status">' + escapeHtml(store.message) + '</p>';
+      if (!store.cart?.items?.length) html += '<a class="store-action cart-recipes-link" href="#recipes" data-section="recipes">Перейти к рецептам</a>';
+      if (store.message && (!store.cart || store.messageType === 'error')) html += '<p class="store-message ' + escapeHtml(store.messageType) + '" role="status">' + escapeHtml(store.message) + '</p>';
       cartPanel.innerHTML = html;
+      showPhotoFallbacks(cartPanel);
     }
     async function connectStore() {
       const version = shopVersion;
@@ -2813,7 +2940,8 @@
         store.cart = null;
         renderAccountStore();
         renderStorePanel();
-        if (store.addressId && currentRecipe && missingRecipeIngredients().length) await searchStoreProducts();
+        if (activeSection === 'cart') await refreshCart();
+        else if (store.addressId && currentRecipe && missingRecipeIngredients().length) await searchStoreProducts();
       } catch (error) {
         if (version !== shopVersion) return;
         store.connected = false;
@@ -2840,13 +2968,19 @@
       const version = shopVersion;
       const addressId = store.addressId;
       const recipe = currentRecipe;
-      if (!addressId) return;
+      if (!addressId || store.cartLoading) return;
+      const key = cartEntriesKey(addressId);
+      const versionBeforeRefresh = cartChanges;
       store.cartLoading = true;
       if (render) renderStorePanel();
       try {
         const cart = await storePost('/api/cart/get', {addressId});
         if (store.addressId !== addressId) return;
+        if (versionBeforeRefresh !== cartChanges) return;
         store.cart = cart;
+        if (!store.adding && Array.isArray(cart.items)) {
+          saveCartEntries(key, visibleCartEntries(readCartEntries(key), cart.items));
+        }
         if (currentRecipe !== recipe) return;
         store.message = store.cart.removedMissing?.length
           ? 'Недоступные по адресу позиции удалены из корзины: ' + store.cart.removedMissing.join(', ') + '.'
@@ -2864,9 +2998,19 @@
         }
       }
     }
-    function fetchStoreProductOptions(item, scale, signal) {
+    function knownUnavailable(product, addressId, version = shopVersion) {
+      const record = unavailableAtAddress.get(version + ':' + addressId + ':' + product.id);
+      return Boolean(record && record.expires > Date.now() && product.purchaseQuantity > record.maximum);
+    }
+    function rememberUnavailable(product, quantity, addressId, version, error) {
+      const limit = Number(product.isKilogram ? error.missingItem?.availableWeight : error.missingItem?.availableCount);
+      const maximum = Number.isFinite(limit) && limit < quantity ? Math.max(0, limit) : quantity - 1;
+      unavailableAtAddress.set(version + ':' + addressId + ':' + product.id, {maximum, expires:Date.now() + 600_000});
+    }
+    function fetchStoreProductOptions(item, scale, addressId, signal) {
       return findProductOptions(item, currentRecipe?.title, scale, kitchen.allergies,
-        (query, page) => storePost('/api/products/search', {query, page}, signal), signal);
+        (query, page) => storePost('/api/products/search', {query, page, addressId}, signal), signal,
+        product => !knownUnavailable(product, addressId));
     }
     async function searchStoreProducts() {
       if (currentRecipe && recipeAllergy(currentRecipe, kitchen.allergies)) return;
@@ -2880,7 +3024,8 @@
       store.message = 'Ищем варианты для ингредиентов рецепта…';
       store.messageType = '';
       renderStorePanel();
-      const results = await Promise.all(missing.map(item => fetchStoreProductOptions(item, scale, request.signal)));
+      const addressId = store.addressId;
+      const results = await Promise.all(missing.map(item => fetchStoreProductOptions(item, scale, addressId, request.signal)));
       if (store.searchRequest !== request) return;
       store.productsByKey = Object.fromEntries(results.map(([key, products]) => [key, products]));
       store.searchInfoByKey = Object.fromEntries(results.map(([key, , info]) => [key, info]));
@@ -2890,7 +3035,7 @@
       store.message = failure ? (hasOptions
         ? 'Часть запросов к каталогу не выполнилась. Показаны только проверенные товары.'
         : 'Не удалось проверить каталог. Попробуй обновить варианты товаров.')
-        : hasOptions ? 'Выбери, какие товары добавить в корзину.' : 'Каталог не вернул подтверждённых совпадений. Подробности указаны у каждого продукта.';
+        : hasOptions ? 'Выбери, какие товары добавить в корзину.' : 'В нужном количестве по этому адресу ничего не нашлось. Можно выбрать другой адрес.';
       store.messageType = failure && !hasOptions ? 'error' : '';
       renderStorePanel();
     }
@@ -2899,25 +3044,40 @@
       const version = shopVersion;
       const addressId = store.addressId;
       const recipe = currentRecipe;
-      const selections = Object.values(store.selections);
-      if (store.adding || !addressId || !selections.length) return;
+      const selections = Object.entries(store.selections);
+      if (store.adding || !recipe || !addressId || !selections.length) return;
+      const key = cartEntriesKey(addressId);
       store.adding = true;
       store.message = 'Добавляем выбранные товары…';
       store.messageType = '';
       renderStorePanel();
       let added = 0;
       const issues = [];
-      for (const selection of selections) {
+      for (const [ingredient, selection] of selections) {
+        if (version !== shopVersion || addressId !== store.addressId || currentRecipe !== recipe) break;
         const product = selection.product;
         const payload = {productId:product.id, addressId};
         if (product.isKilogram) payload.grams = Number(selection.quantity);
         else payload.count = Number(selection.quantity);
         try {
           await storePost('/api/cart/add', payload, undefined, version);
+          saveCartEntries(key, addCartRecipe(readCartEntries(key), product, recipe));
+          cartChanges++;
           added++;
+          if (currentRecipe === recipe && addressId === store.addressId) delete store.selections[ingredient];
         } catch (error) {
           if (version !== shopVersion) return;
-          issues.push(error.message);
+          const name = product.nameRu || product.nameEn || product.name || 'Товар';
+          if (error.status === 409) {
+            rememberUnavailable(product, Number(selection.quantity), addressId, version, error);
+            if (currentRecipe === recipe && addressId === store.addressId) {
+              delete store.selections[ingredient];
+              for (const [lookup, products] of Object.entries(store.productsByKey)) {
+                store.productsByKey[lookup] = products.filter(option => !knownUnavailable(option, addressId, version));
+              }
+            }
+            issues.push(name + ' — магазин не подтвердил нужное количество по этому адресу.');
+          } else { issues.push(name + ' — ' + error.message); }
         }
       }
       store.adding = false;
@@ -2930,18 +3090,45 @@
       store.messageType = issues.length ? 'error' : 'success';
       await refreshCart(false);
     }
-    async function removeStoreCartItem(productId) {
+    async function updateStoreCartQuantity(productId, change) {
       const version = shopVersion;
-      try {
-        store.cart = await storePost('/api/cart/remove', {productId:Number(productId),addressId:store.addressId});
-        store.message = 'Товар удалён из корзины.';
-        store.messageType = 'success';
-      } catch (error) {
-        if (version !== shopVersion) return;
-        store.message = error.message;
-        store.messageType = 'error';
-      }
+      const addressId = store.addressId;
+      const item = store.cart?.items?.find(line => cartProductId(line) === productId);
+      if (!addressId || !item || store.updatingCart || store.cartLoading || store.adding) return;
+      const key = cartEntriesKey(addressId);
+      const entries = readCartEntries(key);
+      const next = nextCartQuantity(item, entries[productId], change);
+      if (next === null) return;
+      const {weighted, quantity} = cartLineQuantity(item, entries[productId]);
+      store.updatingCart = true;
       renderStorePanel();
+      try {
+        const cart = next === 0
+          ? await storePost('/api/cart/remove', {productId:Number(productId), addressId}, undefined, version)
+          : await storePost('/api/cart/quantity', {
+            productId:Number(productId), addressId, previousQuantity:quantity, [weighted ? 'grams' : 'count']:next,
+          }, undefined, version);
+        if (next === 0) {
+          delete entries[productId];
+          saveCartEntries(key, entries);
+        }
+        cartChanges++;
+        if (store.addressId === addressId) {
+          store.cart = cart;
+          store.message = '';
+          store.messageType = 'success';
+        }
+      } catch (error) {
+        if (version === shopVersion && addressId === store.addressId) {
+          store.message = error.message;
+          store.messageType = 'error';
+        }
+      } finally {
+        if (version === shopVersion) {
+          store.updatingCart = false;
+          renderStorePanel();
+        }
+      }
     }
     function renderRecipePage() {
       renderRecipeBase();
@@ -3049,7 +3236,6 @@
       }
       if (event.key === 'Backspace' && !ingredientInput.value && ingredientKeys.length) removeIngredient(ingredientKeys.length - 1);
     });
-    ingredientInput.addEventListener('blur', () => { if (recipeMode === 'pantry' && ingredientInput.value.trim()) addIngredient(ingredientInput.value); });
     ingredientBox.addEventListener('click', event => { const button = event.target.closest('[data-remove]'); if (button) removeIngredient(Number(button.dataset.remove)); });
     document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => addIngredient(button.dataset.ingredient)));
     function setRecipeMode(mode) {
@@ -3060,21 +3246,24 @@
         ingredientInput.value = recipeDrafts[recipeMode];
       }
       recipeEntry.dataset.recipeMode = recipeMode;
-      pantryForm.hidden = recipeMode !== 'pantry';
+      pantryForm.inert = recipeChips.inert = recipeMode !== 'pantry';
+      pantryForm.setAttribute('aria-hidden', String(recipeMode !== 'pantry'));
+      recipeEntry.querySelectorAll('[data-hint-mode]').forEach(hint => {
+        hint.setAttribute('aria-hidden', String(hint.dataset.hintMode !== recipeMode));
+      });
       recipeModeButtons.forEach(button => {
         const active = button.dataset.recipeModeButton === recipeMode;
         button.classList.toggle('is-active', active);
         button.setAttribute('aria-pressed', String(active));
       });
       const pantryMode = recipeMode === 'pantry';
-      recipeModeHint.textContent = pantryMode ? 'Перечисли продукты через запятую или добавляй по одному' : 'Напиши, что хочется приготовить';
       ingredientInput.placeholder = pantryMode ? 'Например, яйца, помидоры, сыр' : 'Например, паста с лососем';
       ingredientInput.setAttribute('aria-label', pantryMode ? 'Продукты, которые есть дома' : 'Название блюда');
       ingredientInput.maxLength = pantryMode ? 500 : 100;
       sharedRecipeSubmitLabel.textContent = pantryMode ? 'Подобрать по продуктам' : 'Собрать рецепт';
       const submitIcon = sharedRecipeSubmit.querySelector('[data-ui-icon]');
       if (submitIcon) {
-        submitIcon.dataset.uiIcon = pantryMode ? 'search' : 'sparkle';
+        submitIcon.dataset.uiIcon = pantryMode ? 'search' : 'cookingPot';
         submitIcon.innerHTML = pixelIcon(submitIcon.dataset.uiIcon);
       }
       pantryResults.hidden = true;
@@ -3178,7 +3367,63 @@
       recipeDrafts[recipeMode] = dishPromptInput.value;
       resetDishPromptFeedback();
     });
-    document.getElementById('randomButton').addEventListener('click', surpriseMe);
+    document.getElementById('randomButton').addEventListener('click', () => surpriseMe());
+    const moodForm = document.getElementById('moodForm');
+    const moodQuestion = document.getElementById('moodQuestion');
+    const moodFollowup = document.getElementById('moodFollowup');
+    const moodStatus = document.getElementById('moodStatus');
+    const moodSkip = document.getElementById('moodSkip');
+    let moodBusy = false;
+    function clearMoodQuestion() {
+      moodFollowup.hidden = moodSkip.hidden = true;
+      moodForm.elements.answer.value = '';
+      moodQuestion.textContent = moodStatus.textContent = '';
+    }
+    moodForm.elements.description.addEventListener('input', clearMoodQuestion);
+    moodForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const description = moodForm.elements.description.value.trim();
+      if (!description || moodBusy) return;
+      const waitingForAnswer = !moodFollowup.hidden;
+      const answer = event.submitter === moodSkip ? '' : moodForm.elements.answer.value.trim();
+      if (waitingForAnswer && !answer && event.submitter !== moodSkip) {
+        moodStatus.textContent = 'Ответь на вопрос или нажми «Пропустить вопрос».';
+        return;
+      }
+      const owner = recipeHistory.owner;
+      moodBusy = true;
+      moodStatus.textContent = waitingForAnswer ? 'Готовлю рецепт…' : 'Подбираю блюдо…';
+      const controls = [...moodForm.elements];
+      controls.forEach(control => { control.disabled = true; });
+      let focusAnswer = false;
+      try {
+        const data = await generateRecipePost('/api/recipes/generate', {
+          dish:'Блюдо по настроению', ...selectedRecipeSettings(),
+          mood: {description, answer, clarify: !waitingForAnswer},
+        });
+        if (owner !== recipeHistory.owner) return;
+        if (typeof data.question === 'string' && data.question.trim()) {
+          moodQuestion.textContent = data.question;
+          moodFollowup.hidden = moodSkip.hidden = false;
+          moodStatus.textContent = '';
+          focusAnswer = true;
+          return;
+        }
+        const generated = recipeFromAI(data);
+        if (!fitsKitchen(generated)) throw new Error('Вариант не подошёл с учётом настроек кухни.');
+        const text = 'По настроению · ' + description + (answer ? ' · ' + answer : '');
+        const [recipe] = rememberRecipes({kind:'dish', text, pantry:[]}, [generated], owner);
+        moodForm.closest('details').open = false;
+        clearMoodQuestion();
+        if (activeSection === 'home' && !currentRecipe) openRecipe(recipe.id);
+      } catch (error) {
+        if (owner === recipeHistory.owner) moodStatus.textContent = error.message;
+      } finally {
+        controls.forEach(control => { control.disabled = false; });
+        moodBusy = false;
+        if (focusAnswer) moodForm.elements.answer.focus();
+      }
+    });
     document.querySelectorAll('a[data-section]').forEach(link => {
       link.addEventListener('click', event => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -3191,7 +3436,7 @@
       recipeResults = null;
       navigateToSection('recipes');
     });
-    for (const grid of [recipeGrid, pantryRecipeGrid]) {
+    for (const grid of [recipeGrid, pantryRecipeGrid, recommendedGrid]) {
       grid.addEventListener('click', event => {
         const favorite = event.target.closest('[data-favorite]');
         const open = event.target.closest('[data-open]');
@@ -3281,6 +3526,27 @@
       if (event.target.closest('[data-store-login-back]')) resetStoreLogin();
     });
     recipeDetails.addEventListener('click', event => {
+      const preset = event.target.closest('[data-refine-preset]');
+      if (preset) {
+        const input = preset.form.elements.change;
+        input.value = preset.dataset.refinePreset;
+        input.focus();
+        return;
+      }
+      const rating = event.target.closest('[data-recipe-rating]');
+      if (rating && currentRecipe) {
+        const key = ratingKey(currentRecipe);
+        const liked = rating.dataset.recipeRating === 'true';
+        const ratings = Object.assign(Object.create(null), recipeRatings());
+        const selected = ratings[key]?.liked === liked;
+        if (selected) delete ratings[key];
+        else ratings[key] = ratingFor(currentRecipe, liked);
+        localStorage.setItem(ratingsKey(), JSON.stringify(ratings));
+        recipeDetails.querySelectorAll('[data-recipe-rating]').forEach(button => {
+          button.setAttribute('aria-pressed', String(!selected && button === rating));
+        });
+        return;
+      }
       const serve = event.target.closest('[data-serve]');
       if (serve) {
         currentServings = Math.max(1, Math.min(12, currentServings + Number(serve.dataset.serve)));
@@ -3304,20 +3570,28 @@
         const input = [...recipeDetails.querySelectorAll('[data-store-quantity]')].find(item => item.dataset.ingredientKey === key && item.dataset.productId === id);
         if (product) {
           const wanted = Number(input?.value) || product.purchaseQuantity;
-          store.selections[key] = {product, quantity:roundPurchaseQuantity(product, wanted)};
+          store.selections[key] = {product, quantity:selectableStoreQuantity(product, wanted)};
         }
         renderStorePanel();
       }
-      const removeItem = event.target.closest('[data-store-remove]');
-      if (removeItem) removeStoreCartItem(removeItem.dataset.storeRemove);
+      const amount = event.target.closest('[data-cart-change]');
+      if (amount) void updateStoreCartQuantity(amount.dataset.cartItem, Number(amount.dataset.cartChange));
+      const recipeLink = event.target.closest('[data-cart-open-recipe]');
+      if (recipeLink) openRecipe(recipeLink.dataset.cartOpenRecipe);
     });
     cartView.addEventListener('click', event => {
       if (event.target.closest('[data-store-manage]')) showAccount('store');
       if (event.target.closest('[data-cart-refresh]')) void refreshCart();
       const openRecipeButton = event.target.closest('[data-cart-open-recipe]');
       if (openRecipeButton) openRecipe(openRecipeButton.dataset.cartOpenRecipe);
-      const removeItem = event.target.closest('[data-store-remove]');
-      if (removeItem) void removeStoreCartItem(removeItem.dataset.storeRemove);
+      const amount = event.target.closest('[data-cart-change]');
+      if (amount) void updateStoreCartQuantity(amount.dataset.cartItem, Number(amount.dataset.cartChange));
+    });
+    cartView.addEventListener('change', event => {
+      if (!event.target.matches('[data-cart-address]')) return;
+      store.addressId = event.target.value;
+      store.cart = null;
+      void refreshCart();
     });
     recipeDetails.addEventListener('change', event => {
       if (event.target.matches('[data-store-address]')) {
@@ -3332,7 +3606,7 @@
         const id = event.target.dataset.productId;
         const product = (store.productsByKey[key] || []).find(item => String(item.id) === id);
         if (!product) return;
-        const quantity = roundPurchaseQuantity(product, Number(event.target.value) || product.purchaseQuantity);
+        const quantity = selectableStoreQuantity(product, Number(event.target.value) || product.purchaseQuantity);
         event.target.value = quantity;
         const estimate = event.target.closest('.store-product')?.querySelector('[data-store-estimate]');
         if (estimate) estimate.textContent = storePurchaseLabel(product, quantity);
@@ -3387,7 +3661,36 @@
         }
       }
     }
-    recipeDetails.addEventListener('submit', submitStoreLogin);
+    recipeDetails.addEventListener('submit', async event => {
+      const form = event.target;
+      if (!form.matches('[data-refine-form]')) return submitStoreLogin(event);
+      event.preventDefault();
+      const change = form.elements.change.value.trim();
+      const button = form.querySelector('[type="submit"]');
+      if (!change || button.disabled || !currentRecipe) return;
+      const base = currentRecipe;
+      const owner = recipeHistory.owner;
+      const status = form.querySelector('[data-refine-status]');
+      button.disabled = true;
+      status.textContent = 'Готовлю новый вариант…';
+      try {
+        const {title, ingredients, prepSteps, steps} = base;
+        const data = await generateRecipePost('/api/recipes/generate', {
+          dish: title,
+          ...selectedRecipeSettings(),
+          servings: Math.min(4, currentServings),
+          revision: {title, change, ingredients, prepSteps, steps},
+        });
+        const result = recipeFromAI(data);
+        if (!fitsKitchen(result)) throw new Error('Вариант не подошёл с учётом настроек кухни.');
+        const [recipe] = rememberRecipes({kind:'dish', text:title + ' · ' + change, pantry:[]}, [result], owner);
+        if (currentRecipe?.id === base.id && recipeHistory.owner === owner) openRecipe(recipe.id);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.getElementById('accountStorePanel').addEventListener('submit', submitStoreLogin);
     updateSavedCount();
     renderLocation();

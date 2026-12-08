@@ -9,12 +9,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createDishIllustrations } from './dish-illustrations.mjs';
 import { createStoreLinks } from './store-link.mjs';
+import { deliveryZone, searchStock } from './store-stock.mjs';
 import { kitchenList, matchingAllergy, missingKitchenEquipment, recipeAllergy } from './kitchen-preferences.mjs';
 import { findProductOptions, storeProductHint } from './catalog-matching.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '0.0.0.0';
+const assetRevision = process.env.RENDER_GIT_COMMIT?.slice(0, 12) || Date.now().toString(36);
 const staticFiles = new Map([
   ['/assets/soupasta-lemon.png', 'image/png'],
   ['/assets/soupasta-dishes.png', 'image/png'],
@@ -22,6 +24,8 @@ const staticFiles = new Map([
   ['/SouPasta-header.svg', 'image/svg+xml'],
   ['/assets/fonts/GolosText.ttf', 'font/ttf'],
   ['/recipe-account.mjs', 'text/javascript; charset=utf-8'],
+  ['/cart-display.mjs', 'text/javascript; charset=utf-8'],
+  ['/recipe-experience.mjs', 'text/javascript; charset=utf-8'],
   ['/kitchen-preferences.mjs', 'text/javascript; charset=utf-8'],
   ['/catalog-matching.mjs', 'text/javascript; charset=utf-8'],
   ['/soupasta-settings.css', 'text/css; charset=utf-8'],
@@ -55,7 +59,7 @@ const rateLimitBuckets = new Map();
 let openRouterDailyReset = null;
 const storeRoutes = new Set([
   '/api/session/check', '/api/login/request', '/api/login/confirm',
-  '/api/products/search', '/api/products/options', '/api/cart/get', '/api/cart/add', '/api/cart/remove',
+  '/api/products/search', '/api/products/options', '/api/cart/get', '/api/cart/add', '/api/cart/remove', '/api/cart/quantity',
   '/api/store/link/status', '/api/store/link/remove',
 ]);
 const recipeRoutes = new Set(['/api/recipes/generate', '/api/recipes/from-pantry', '/api/recipes/illustration']);
@@ -64,7 +68,8 @@ const recipeJsonSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    verdict: { type: 'string', enum: ['ok', 'unsafe', 'impractical'] },
+    verdict: { type: 'string', enum: ['ok', 'unsafe', 'impractical', 'clarify'] },
+    question: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
     category: { type: 'string', enum: ['ЗАВТРАК', 'ОБЕД', 'УЖИН', 'ДЕСЕРТ', 'ПЕРЕКУС'] },
@@ -85,10 +90,11 @@ const recipeJsonSchema = {
         required: ['name', 'amount', 'unit'],
       },
     },
+    tips: { type: 'array', maxItems: 3, items: { type: 'string' } },
     prepSteps: { type: 'array', maxItems: 6, items: { type: 'string' } },
     steps: { type: 'array', minItems: 3, maxItems: 10, items: { type: 'string' } },
   },
-  required: ['verdict', 'title', 'description', 'category', 'time', 'difficulty', 'vegetarian', 'dairyFree', 'glutenFree', 'ingredients', 'prepSteps', 'steps'],
+  required: ['verdict', 'question', 'title', 'description', 'category', 'time', 'difficulty', 'vegetarian', 'dairyFree', 'glutenFree', 'ingredients', 'prepSteps', 'steps', 'tips'],
 };
 const pantryRecipesJsonSchema = {
   type: 'object', additionalProperties: false,
@@ -451,6 +457,9 @@ function normalizeRecipe(recipe, servings, minIngredients = 2) {
     ingredients,
     prepSteps: prepSteps.map(step => boundedText(step, 'подготовка', 1200)),
     steps: recipe.steps.map((step) => boundedText(step, 'шаг', 1200)),
+    tips: Array.isArray(recipe.tips)
+      ? [...new Set(recipe.tips.filter(tip => typeof tip === 'string').map(tip => tip.trim()).filter(tip => tip && tip.length <= 300))].slice(0, 3)
+      : [],
   };
 }
 
@@ -515,7 +524,37 @@ function prepareRecipeRequest(body, fromPantry) {
   if (fromPantry && !pantry.length) {
     throw new HttpError(422, 'В списке не осталось продуктов с учётом твоих аллергий. Добавь другие продукты.', {code:'recipe_constraints'});
   }
-  const blocked = cookingRejection(dish, enteredPantry);
+  let revision;
+  if (!fromPantry && body.revision != null) {
+    const { change, ingredients, prepSteps, steps } = body.revision;
+    if (typeof change !== 'string' || !change.trim() || change.trim().length > 160
+      || !Array.isArray(ingredients) || !ingredients.length || ingredients.length > 18
+      || !Array.isArray(steps) || !steps.length || steps.length > 10) {
+      throw new HttpError(400, 'Укажи изменение до 160 символов и открой исходный рецепт.');
+    }
+    const readSteps = value => Array.isArray(value)
+      ? value.filter(step => typeof step === 'string').slice(0, 10).map(step => step.slice(0, 1200))
+      : [];
+    revision = {
+      title: typeof body.revision.title === 'string' ? body.revision.title.slice(0, 100) : dish,
+      change: change.trim(),
+      ingredients: ingredients.filter(item => typeof item?.name === 'string').map(item => ({
+        name: item.name.slice(0, 80), amount: Number(item.amount) || 0, unit: String(item.unit ?? '').slice(0, 18),
+      })),
+      prepSteps: readSteps(prepSteps).slice(0, 6),
+      steps: readSteps(steps),
+    };
+  }
+  let mood;
+  if (!fromPantry && body.mood != null) {
+    const description = typeof body.mood.description === 'string' ? body.mood.description.trim() : '';
+    const answer = typeof body.mood.answer === 'string' ? body.mood.answer.trim() : '';
+    if (!description || description.length > 200 || answer.length > 120) {
+      throw new HttpError(400, 'Опиши настроение до 200 символов. Уточнение может быть до 120 символов.');
+    }
+    mood = { description, answer, clarify: body.mood.clarify === true && !answer };
+  }
+  const blocked = cookingRejection(mood?.description || dish, [...enteredPantry, revision?.change ?? '', mood?.answer ?? '']);
   if (blocked) throw blockedRecipe(blocked);
   const maxTime = body.maxTime != null ? Number(body.maxTime) : null;
   if (maxTime !== null && (!Number.isInteger(maxTime) || maxTime < 5 || maxTime > 180)) {
@@ -542,7 +581,14 @@ function prepareRecipeRequest(body, fromPantry) {
     'Сначала оцени, безопасно ли блюдо и можно ли его приготовить дома с разумным результатом. Необычные, но рабочие сочетания допустимы. Не предлагай несъедобные вещества, опасное употребление сырой птицы или мясные и рыбные смузи.',
     fromPantry
       ? 'Не включай сомнительные варианты. У каждого подходящего рецепта укажи verdict: "ok". Если вариантов нет, верни {"recipes":[] }.'
-      : 'Для подходящего блюда укажи verdict: "ok". Если блюдо небезопасно или кулинарно непрактично, укажи verdict: "unsafe" или "impractical", пустые title, description, ingredients, prepSteps и steps, category "УЖИН", difficulty "Легко", time 5 и false для всех флагов диеты. Не давай инструкций для отклонённого блюда.',
+      : 'Для подходящего блюда укажи verdict: "ok". Если блюдо небезопасно или кулинарно непрактично, укажи verdict: "unsafe" или "impractical", пустые title, description, ingredients, prepSteps, steps и tips, category "УЖИН", difficulty "Легко", time 5 и false для всех флагов диеты. Не давай инструкций для отклонённого блюда.',
+    'Для готового рецепта верни question пустой строкой.',
+    ...(mood ? [
+      'Выбери одно конкретное блюдо по настроению и уточнению пользователя. Не используй описание настроения в качестве названия блюда.',
+      mood.clarify
+        ? 'Только если один ответ заметно изменит выбор блюда, верни verdict: "clarify" и один короткий вопрос на русском в question. Спрашивай о еде (например, сладкое или солёное), не спрашивай о личных обстоятельствах, аллергиях, времени или приборах, если эти настройки уже известны. При verdict "clarify" заполни остальные поля как для impractical. Если блюдо можно подобрать сразу, верни рецепт.'
+        : 'Всё необходимое известно. Выбери блюдо без дополнительных вопросов.',
+    ] : []),
     'Учитывай пожелания по диете. Если подходящий рецепт не может им соответствовать, не утверждай обратное в полях vegetarian, dairyFree и glutenFree.',
     ...(kitchen.allergies.length ? [
       'Аллергии обязательны: исключи указанные продукты, их производные и необязательные добавки с ними. Для составных продуктов уточняй нужный состав. Если безопасная замена невозможна, отклони вариант или верни пустой список.',
@@ -570,10 +616,12 @@ function prepareRecipeRequest(body, fromPantry) {
     'Для каждого ингредиента указывай понятное русское название, числовое количество и короткую единицу измерения (например: г, мл, шт., зубч., ст. л.).',
     'Вынеси отдельную разделку, разморозку и подготовку необработанных ингредиентов в prepSteps. Если отдельной подготовки нет, верни []. Запиши основное приготовление блюда в steps, без повтора подготовки. Общее время включает оба этапа.',
     'Пиши шаги кратко: обычно 4–8 шагов, каждый не длиннее 350 символов.',
+    'В tips укажи до трёх коротких конкретных подсказок по этому блюду: признак готовности, способ избежать частой ошибки или сохранить текстуру. Привяжи каждую подсказку к конкретному ингредиенту или шагу этого рецепта. Избегай универсальных советов про подготовку рабочего места и отмеривание всех продуктов. Не повторяй шаги, при отсутствии подсказок верни [].',
+    ...(revision ? ['Пользователь просит изменить ранее созданный рецепт. Внеси изменения из поля revision.change, сохрани узнаваемость блюда и остальные ингредиенты и шаги, если это возможно. Сохрани все настройки безопасности, порций, времени, кухни и диеты.'] : []),
     'Шаги должны быть последовательными и включать достаточную термическую обработку мяса, птицы, рыбы и яиц.',
-    `Данные пользователя: ${JSON.stringify({ ...(fromPantry ? {} : {dish}), pantry, servings, diets, maxTime, recipeVibe, kitchen })}`,
+    `Данные пользователя: ${JSON.stringify({ ...(fromPantry ? {} : {dish}), pantry, servings, diets, maxTime, recipeVibe, kitchen, revision, mood })}`,
   ].join('\n');
-  return { prompt, dish, servings, fromPantry, maxTime, diets, pantry, recipeVibe, kitchen };
+  return { prompt, dish, servings, fromPantry, maxTime, diets, pantry, recipeVibe, kitchen, mood };
 }
 
 function pantryProductName(value) {
@@ -596,7 +644,7 @@ function parseRecipe(text, prepared, providerName, provider) {
     if (candidate?.verdict !== 'ok') throw new HttpError(502, 'Модель не подтвердила, что рецепт пригоден для готовки.');
     const normalized = normalizeRecipe(candidate, prepared.servings, minIngredients);
     const issue = cookingRejection(normalized.title, normalized.ingredients.map(item => item.name));
-    if (issue || [...normalized.prepSteps, ...normalized.steps].some(step => serveRawPoultry.test(cookingText(step)) || unsafeIngredient.test(cookingText(step)))) {
+    if (issue || [...normalized.prepSteps, ...normalized.steps, ...normalized.tips].some(step => serveRawPoultry.test(cookingText(step)) || unsafeIngredient.test(cookingText(step)))) {
       throw blockedRecipe(issue || 'unsafe');
     }
     const allergen = recipeAllergy(normalized, prepared.kitchen.allergies);
@@ -611,6 +659,9 @@ function parseRecipe(text, prepared, providerName, provider) {
     return normalized;
   }
   if (!prepared.fromPantry) {
+    if (prepared.mood?.clarify && recipe?.verdict === 'clarify') {
+      return { question: boundedText(recipe.question, 'уточняющий вопрос', 160), provider };
+    }
     const candidate = validateCandidate(recipe, 2);
     if (prepared.maxTime !== null && candidate.time > prepared.maxTime) {
       throw new HttpError(422, `Это блюдо не уложилось в ${prepared.maxTime} минут. Выбери больше времени или попроси упрощённый вариант.`, { code: 'recipe_constraints' });
@@ -1243,6 +1294,7 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
     enforceRateLimit(`login-confirm:${browserSessionId}`, 5, 10 * 60 * 1000, 'Слишком много попыток. Запроси новый SMS-код позже.');
     if (owner) await rm(shopSessionFile(session), {force:true});
     await callTool(session, 'confirm_login_code', { phone, code });
+    session.zones?.clear();
     if (owner) {
       const saved = JSON.parse(await readFile(shopSessionFile(session), 'utf8').catch(() => 'null'));
       if (saved?.phone !== phone) throw new HttpError(502, 'Магазин не подтвердил этот номер.');
@@ -1252,11 +1304,34 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
     return;
   }
 
+  const searchForAddress = async (query, page) => {
+    if (body.addressId == null) return callTool(session, 'search_products', { query, page });
+    const id = asPositiveInt(body.addressId, 'адрес доставки');
+    const stored = JSON.parse(await readFile(shopSessionFile(session), 'utf8').catch(() => 'null'));
+    if (!stored?.userToken) throw new HttpError(401, 'Войди в Yerevan City по SMS.');
+    session.zones ??= new Map();
+    let entry = session.zones.get(id);
+    if (!entry || entry.expires < Date.now()) {
+      entry = {promise:deliveryZone(stored.userToken, id), expires:Date.now() + 300_000};
+      session.zones.set(id, entry);
+    }
+    try {
+      const zone = await entry.promise.catch(error => {
+        if (session.zones.get(id) === entry) session.zones.delete(id);
+        throw error;
+      });
+      return await searchStock(stored.userToken, zone, query, page);
+    } catch (error) {
+      if ([401, 403].includes(error.status)) throw new HttpError(401, 'Сессия Yerevan City завершилась. Войди в магазин по SMS.');
+      throw new HttpError([400, 422].includes(error.status) ? error.status : 502, error.message || 'Магазин не подтвердил наличие по адресу.');
+    }
+  };
+
   if (req.url === '/api/products/search') {
     const query = String(body.query || '').trim();
     if (!query || query.length > 100) throw new HttpError(400, 'Укажи продукт для поиска.');
     const page = Math.min(5, Math.max(1, Number(body.page) || 1));
-    const result = await callTool(session, 'search_products', { query, page });
+    const result = await searchForAddress(query, page);
     if (!result || !Array.isArray(result.products)) {
       throw new HttpError(502, 'Каталог магазина вернул некорректный список товаров.');
     }
@@ -1281,7 +1356,7 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
     let sessionError;
     const [, products, info] = await findProductOptions(item, recipeTitle, 1, allergies, async (query, page) => {
       try {
-        return await callTool(session, 'search_products', {query, page});
+        return await searchForAddress(query, page);
       } catch (error) {
         if (error.status === 401) sessionError = error;
         throw error;
@@ -1300,19 +1375,40 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
     return;
   }
 
-  if (req.url === '/api/cart/add') {
+  if (req.url === '/api/cart/add' || req.url === '/api/cart/quantity') {
     const productId = asPositiveInt(body.productId, 'товар');
     const addressId = asPositiveInt(body.addressId, 'адрес доставки');
     const args = { productId, addressId };
     if (body.grams !== undefined) args.grams = asPositiveInt(body.grams, 'вес в граммах');
     else args.count = asPositiveInt(body.count, 'количество');
 
+    const changing = req.url === '/api/cart/quantity';
+    let previousQuantity;
+    const field = args.grams === undefined ? 'count' : 'grams';
+    if (changing) {
+      const existing = await callTool(session, 'get_cart', { addressId });
+      const line = existing.items?.find(item => Number(item.id) === productId);
+      previousQuantity = Number(field === 'grams' ? line?.weight : line?.count);
+      if (!Number.isInteger(previousQuantity) || previousQuantity <= 0 || previousQuantity !== Number(body.previousQuantity)) {
+        throw new HttpError(409, 'Состав корзины изменился. Обнови корзину и попробуй ещё раз.');
+      }
+      const stock = Number(field === 'grams' ? line.availableWeight : line.availableCount);
+      if (stock > 0 && args[field] > stock) throw new HttpError(409, 'По этому адресу доступно меньше товара.');
+    }
     const result = await callTool(session, 'add_to_cart', args);
     if (result?.addedItem?.isMissing) {
-      await callTool(session, 'remove_from_cart', { productId, addressId });
-      throw new HttpError(409, 'Этот вариант недоступен по выбранному адресу.', {
-        missingItem: result.addedItem,
+      const restored = changing && await callTool(session, 'add_to_cart', {...args, [field]:previousQuantity});
+      if (!restored || restored.addedItem?.isMissing) {
+        await callTool(session, 'remove_from_cart', { productId, addressId });
+      }
+      throw new HttpError(409, 'Магазин не подтвердил нужное количество по указанному адресу.', {
+        code:'store_unavailable', missingItem: result.addedItem,
       });
+    }
+    if (changing) {
+      const cart = await callTool(session, 'get_cart', { addressId });
+      sendJson(res, 200, cart);
+      return;
     }
     sendJson(res, 200, result);
     return;
@@ -1331,13 +1427,14 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
 const server = createServer(async (req, res) => {
   removeIdleSessions();
   try {
-    const contentType = staticFiles.get(req.url);
+    const staticPath = req.url.split('?')[0];
+    const contentType = staticFiles.get(staticPath);
     if ((req.method === 'GET' || req.method === 'HEAD') && contentType) {
-      const contents = await readFile(join(here, req.url.slice(1)));
+      const contents = await readFile(join(here, staticPath.slice(1)));
       res.writeHead(200, {
         'Content-Type': contentType,
         'Content-Length': contents.length,
-        'Cache-Control': req.url === '/recipe-account.mjs' ? 'no-cache' : 'public, max-age=3600',
+        'Cache-Control': /\.(?:mjs|css)$/u.test(staticPath) ? 'no-cache' : 'public, max-age=3600',
         'X-Content-Type-Options': 'nosniff',
       });
       res.end(req.method === 'HEAD' ? undefined : contents);
@@ -1347,7 +1444,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
       const html = await readFile(join(here, 'index.html'), 'utf8');
       const session = pageSession(req, res);
-      const page = html.replaceAll('__APP_API_TOKEN__', JSON.stringify(session.apiToken))
+      const page = html.replace(/(["'])(\/[\w-]+\.(?:mjs|css))\1/gu,
+        (match, quote, path) => staticFiles.has(path) ? quote + path + '?v=' + encodeURIComponent(assetRevision) + quote : match)
+        .replaceAll('__APP_API_TOKEN__', JSON.stringify(session.apiToken))
         .replace('__DISH_IMAGE_ENABLED__', String(dishIllustrations.enabled))
         .replace('__STORE_LINKING_ENABLED__', String(Boolean(storeLinks)))
         .replaceAll('__FIREBASE_CONFIG__', JSON.stringify(firebaseConfig));

@@ -451,7 +451,7 @@ function rankStoreProductsForIngredient(alternatives, products, wanted, allergie
       || storePurchaseCost(a, a.purchaseQuantity) - storePurchaseCost(b, b.purchaseQuantity));
 }
 
-async function findProductOptions(item, recipeTitle, scale, allergies, search, signal) {
+async function findProductOptions(item, recipeTitle, scale, allergies, search, signal, isAvailable = () => true) {
   const alternatives = storeSearchAlternatives(item, recipeTitle);
   const queries = new Set(alternatives.flatMap(option => option.queries));
   const wanted = storeMeasure(item.unit, item.amount * scale);
@@ -474,7 +474,12 @@ async function findProductOptions(item, recipeTitle, scale, allergies, search, s
         break;
       }
     }
-    matches = rankStoreProductsForIngredient(alternatives, [...candidates.values()], wanted, allergies);
+    matches = rankStoreProductsForIngredient(alternatives, [...candidates.values()], wanted, allergies)
+      .filter(product => {
+        const available = product.isKilogram ? product.stockDetails?.availableWeight : product.stockDetails?.availableCount;
+        return product.isMissing !== true && (available == null || Number(available) >= product.purchaseQuantity)
+          && isAvailable(product);
+      });
     if (signal.aborted || (alternatives.length === 1 && matches.filter(product => product.knownQuantity).length >= 3)) break;
   }
   return [storeIngredientKey(item), matches.slice(0, 3), {
