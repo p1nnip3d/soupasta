@@ -168,6 +168,8 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
   const back = document.getElementById('accountBack');
   const message = document.getElementById('accountMessage');
   const summary = document.getElementById('accountSummary');
+  const footer = document.getElementById('accountFooter');
+  const verification = document.getElementById('accountVerification');
   const address = document.getElementById('accountAddress');
   const details = document.getElementById('accountDetails');
   const confirm = document.getElementById('accountConfirm');
@@ -206,22 +208,24 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
 
   function renderAccount() {
     const user = updateUser;
-    flowNote.textContent = !user
-      ? 'Сначала войди или создай аккаунт SouPasta. После подтверждения почты подключи Yerevan City здесь.'
-      : user.emailVerified
-        ? 'Аккаунт SouPasta активен. Подключи Yerevan City ниже, чтобы сохранять вход в магазин и корзину.'
-        : 'Подтверди почту SouPasta по ссылке в письме. После этого здесь появится подключение Yerevan City.';
+    flowNote.hidden = Boolean(user);
+    flowNote.textContent = {
+      login: 'Войди, чтобы сохранять историю рецептов между устройствами и подключить Yerevan City.',
+      register: 'После регистрации подтвердим твой адрес по ссылке в письме.',
+      reset: 'Пришлём ссылку для восстановления пароля на твою почту.',
+    }[mode];
     form.hidden = Boolean(user);
     summary.hidden = !user;
-    const buttonLabel = user ? 'Аккаунт' : 'Войти';
+    footer.hidden = !user;
+    const buttonLabel = user ? 'Профиль' : 'Войти';
     button.setAttribute('aria-label', buttonLabel);
     button.title = buttonLabel;
-    title.textContent = user ? 'Аккаунт SouPasta'
+    title.textContent = user ? 'Профиль'
       : {login:'Войти', register:'Создать аккаунт', reset:'Восстановить пароль'}[mode];
     address.textContent = user?.email || '';
     details.textContent = user?.emailVerified ? 'История доступна на устройствах, где ты вошёл.'
       : 'Подтверди адрес по ссылке в письме, чтобы синхронизировать историю.';
-    confirm.hidden = resend.hidden = !user || user.emailVerified;
+    verification.hidden = confirm.hidden = resend.hidden = !user || user.emailVerified;
     password.closest('label').hidden = mode === 'reset';
     password.required = mode !== 'reset';
     password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
