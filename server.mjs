@@ -10,6 +10,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { createDishIllustrations } from './dish-illustrations.mjs';
 import { createStoreLinks } from './store-link.mjs';
 import { kitchenList, matchingAllergy, missingKitchenEquipment, recipeAllergy } from './kitchen-preferences.mjs';
+import { findProductOptions, storeProductHint } from './catalog-matching.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4173);
@@ -22,6 +23,7 @@ const staticFiles = new Map([
   ['/assets/fonts/GolosText.ttf', 'font/ttf'],
   ['/recipe-account.mjs', 'text/javascript; charset=utf-8'],
   ['/kitchen-preferences.mjs', 'text/javascript; charset=utf-8'],
+  ['/catalog-matching.mjs', 'text/javascript; charset=utf-8'],
   ['/soupasta-settings.css', 'text/css; charset=utf-8'],
 ]);
 const publicFirebase = JSON.parse(await readFile(join(here, 'firebase-public.json'), 'utf8'));
@@ -53,9 +55,10 @@ const rateLimitBuckets = new Map();
 let openRouterDailyReset = null;
 const storeRoutes = new Set([
   '/api/session/check', '/api/login/request', '/api/login/confirm',
-  '/api/products/search', '/api/cart/get', '/api/cart/add', '/api/cart/remove',
+  '/api/products/search', '/api/products/options', '/api/cart/get', '/api/cart/add', '/api/cart/remove',
   '/api/store/link/status', '/api/store/link/remove',
 ]);
+const recipeRoutes = new Set(['/api/recipes/generate', '/api/recipes/from-pantry', '/api/recipes/illustration']);
 
 const recipeJsonSchema = {
   type: 'object',
@@ -226,6 +229,15 @@ function assertAppRequest(req) {
   if (req.headers['x-app-token'] !== session.apiToken) {
     throw new HttpError(403, 'Сессия приложения устарела. Обнови страницу.');
   }
+  session.lastSeen = Date.now();
+  return session;
+}
+
+function assertMobileRequest(req) {
+  const token = req.headers['x-soupasta-session'];
+  const session = typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)
+    ? appSessions.get('mobile-' + token) : null;
+  if (!session) throw new HttpError(401, 'Сессия приложения завершилась.', {code:'mobile_session_expired'});
   session.lastSeen = Date.now();
   return session;
 }
@@ -1251,6 +1263,35 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
     sendJson(res, 200, result);
     return;
   }
+  if (req.url === '/api/products/options') {
+    const name = String(body.name || '').trim();
+    const unit = String(body.unit || '').trim();
+    const amount = Number(body.amount);
+    if (!name || name.length > 80 || !unit || unit.length > 18 || !Number.isFinite(amount) || amount <= 0 || amount > 40000) {
+      throw new HttpError(400, 'Проверь название и количество ингредиента.');
+    }
+    const {allergies} = kitchenPreferences({allergies:body.allergies});
+    if (matchingAllergy(allergies, [name])) {
+      sendJson(res, 200, {products:[], hint:'В ингредиенте есть совпадение с аллергией в настройках.'});
+      return;
+    }
+    enforceRateLimit(`product-options:${browserSessionId}`, 60, 10 * 60 * 1000, 'Слишком много запросов к каталогу. Попробуй позже.');
+    const item = {name, unit, amount};
+    const recipeTitle = String(body.recipeTitle || '').slice(0, 100);
+    let sessionError;
+    const [, products, info] = await findProductOptions(item, recipeTitle, 1, allergies, async (query, page) => {
+      try {
+        return await callTool(session, 'search_products', {query, page});
+      } catch (error) {
+        if (error.status === 401) sessionError = error;
+        throw error;
+      }
+    }, AbortSignal.timeout(25000));
+    if (sessionError) throw sessionError;
+    if (!products.length && info.error && !info.catalogCount) throw new HttpError(502, 'Не удалось проверить каталог магазина.');
+    sendJson(res, 200, {products, hint:storeProductHint(item, products)});
+    return;
+  }
 
   if (req.url === '/api/cart/get') {
     const addressId = asPositiveInt(body.addressId, 'адрес доставки');
@@ -1336,7 +1377,31 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    const session = assertAppRequest(req);
+    const mobile = req.url.startsWith('/api/mobile/');
+    if (mobile && (req.headers.origin || req.headers.cookie)) {
+      throw new HttpError(403, 'Этот маршрут предназначен для приложения iPhone.');
+    }
+    if (req.url === '/api/mobile/session') {
+      enforceRateLimit(`mobile-session:${clientIp(req)}`, 20, 60 * 60 * 1000, 'Слишком много новых подключений.');
+      await readJson(req);
+      const token = randomBytes(32).toString('hex');
+      makeAppSession('mobile-' + token);
+      sendJson(res, 200, {token, storeLinking: Boolean(storeLinks), dishImages: dishIllustrations.enabled});
+      return;
+    }
+    if (req.url === '/api/mobile/session/end') {
+      const session = assertMobileRequest(req);
+      await readJson(req);
+      appSessions.delete(session.id);
+      disposeAppSession(session);
+      sendJson(res, 200, {ended:true});
+      return;
+    }
+    if (mobile) {
+      req.url = req.url.replace('/api/mobile/', '/api/');
+      if (!storeRoutes.has(req.url) && !recipeRoutes.has(req.url)) throw new HttpError(404, 'Метод приложения не найден.');
+    }
+    const session = mobile ? assertMobileRequest(req) : assertAppRequest(req);
     const body = await readJson(req);
 
     if (storeRoutes.has(req.url)) {
@@ -1351,6 +1416,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.url === '/api/recipes/generate' || req.url === '/api/recipes/from-pantry') {
+      if (mobile) enforceRateLimit(`mobile-recipe:${clientIp(req)}`, 18, 60 * 60 * 1000, 'Слишком много запросов с этого подключения. Попробуй позже.');
       enforceRateLimit(`recipe:${session.id}`, 6, 60 * 60 * 1000, 'Лимит запросов рецепта исчерпан. Попробуй снова через час.');
       const generated = await generateRecipe(body, req.url === '/api/recipes/from-pantry');
       const vibe = normalizeRecipeVibe(body.recipeVibe);
