@@ -9,6 +9,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createDishIllustrations } from './dish-illustrations.mjs';
 import { createStoreLinks } from './store-link.mjs';
+import { kitchenList, matchingAllergy, missingKitchenEquipment, recipeAllergy } from './kitchen-preferences.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4173);
@@ -20,10 +21,13 @@ const staticFiles = new Map([
   ['/SouPasta-header.svg', 'image/svg+xml'],
   ['/assets/fonts/GolosText.ttf', 'font/ttf'],
   ['/recipe-account.mjs', 'text/javascript; charset=utf-8'],
+  ['/kitchen-preferences.mjs', 'text/javascript; charset=utf-8'],
+  ['/soupasta-settings.css', 'text/css; charset=utf-8'],
 ]);
-const firebaseProjectId = process.env.FIREBASE_PROJECT_ID?.trim();
-const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY?.trim();
-const firebaseAppId = process.env.FIREBASE_WEB_APP_ID?.trim();
+const publicFirebase = JSON.parse(await readFile(join(here, 'firebase-public.json'), 'utf8'));
+const firebaseProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || publicFirebase.projectId;
+const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY?.trim() || publicFirebase.apiKey;
+const firebaseAppId = process.env.FIREBASE_WEB_APP_ID?.trim() || publicFirebase.appId;
 const firebaseConfig = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(firebaseProjectId || '')
   && /^[a-zA-Z0-9_-]{30,100}$/.test(firebaseApiKey || '')
   && /^1:\d+:web:[a-f0-9]+$/.test(firebaseAppId || '')
@@ -78,9 +82,10 @@ const recipeJsonSchema = {
         required: ['name', 'amount', 'unit'],
       },
     },
+    prepSteps: { type: 'array', maxItems: 6, items: { type: 'string' } },
     steps: { type: 'array', minItems: 3, maxItems: 10, items: { type: 'string' } },
   },
-  required: ['verdict', 'title', 'description', 'category', 'time', 'difficulty', 'vegetarian', 'dairyFree', 'glutenFree', 'ingredients', 'steps'],
+  required: ['verdict', 'title', 'description', 'category', 'time', 'difficulty', 'vegetarian', 'dairyFree', 'glutenFree', 'ingredients', 'prepSteps', 'steps'],
 };
 const pantryRecipesJsonSchema = {
   type: 'object', additionalProperties: false,
@@ -116,6 +121,11 @@ class HttpError extends Error {
     super(message);
     this.status = status;
     this.details = details;
+  }
+}
+class RecipeKitchenError extends HttpError {
+  constructor(message) {
+    super(422, message, {code:'recipe_constraints'});
   }
 }
 const storeLinks = createStoreLinks(firebaseConfig, process.env.YEREVAN_SESSION_ENCRYPTION_KEY?.trim(), HttpError);
@@ -395,6 +405,8 @@ function normalizeRecipe(recipe, servings, minIngredients = 2) {
   if (!Array.isArray(recipe.steps) || recipe.steps.length < 3 || recipe.steps.length > 10) {
     throw new HttpError(502, 'Модель вернула некорректные шаги приготовления.');
   }
+  const prepSteps = recipe.prepSteps ?? [];
+  if (!Array.isArray(prepSteps) || prepSteps.length > 6) throw new HttpError(502, 'Модель вернула некорректную подготовку продуктов.');
   const ingredientMap = new Map();
   for (const item of recipe.ingredients) {
     const amount = Number(item?.amount);
@@ -425,6 +437,7 @@ function normalizeRecipe(recipe, servings, minIngredients = 2) {
     glutenFree: Boolean(recipe.glutenFree),
     servings,
     ingredients,
+    prepSteps: prepSteps.map(step => boundedText(step, 'подготовка', 1200)),
     steps: recipe.steps.map((step) => boundedText(step, 'шаг', 1200)),
   };
 }
@@ -462,17 +475,35 @@ function blockedRecipe(verdict) {
   return new HttpError(422, message, { code: 'recipe_blocked' });
 }
 
+function kitchenPreferences(value) {
+  const preferences = {};
+  for (const key of ['equipment', 'allergies']) {
+    const items = value?.[key] ?? [];
+    if (!Array.isArray(items) || items.length > 12
+      || items.some(item => typeof item !== 'string' || item.trim().length > 48)) {
+      throw new HttpError(400, 'В каждом поле «Моя кухня» можно указать до 12 названий по 48 символов.');
+    }
+    preferences[key] = kitchenList(items);
+  }
+  return preferences;
+}
+
 function prepareRecipeRequest(body, fromPantry) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Неверный формат запроса.');
   const dish = String(body.dish || '').trim();
   if (!fromPantry && (!dish || dish.length > 100)) throw new HttpError(400, 'Введи название блюда длиной до 100 символов.');
   const servings = Number(body.servings);
   if (!Number.isInteger(servings) || servings < 1 || servings > 4) throw new HttpError(400, 'Выбери от 1 до 4 порций.');
-  const pantry = Array.isArray(body.pantry)
+  const kitchen = kitchenPreferences(body.kitchen);
+  const enteredPantry = Array.isArray(body.pantry)
     ? body.pantry.filter((item) => typeof item === 'string').map((item) => item.trim().slice(0, 80)).filter(Boolean).slice(0, 20)
     : [];
-  if (fromPantry && !pantry.length) throw new HttpError(400, 'Добавь хотя бы один продукт, чтобы подобрать рецепты.');
-  const blocked = cookingRejection(dish, pantry);
+  if (fromPantry && !enteredPantry.length) throw new HttpError(400, 'Добавь хотя бы один продукт, чтобы подобрать рецепты.');
+  const pantry = enteredPantry.filter(item => !matchingAllergy(kitchen.allergies, [item]));
+  if (fromPantry && !pantry.length) {
+    throw new HttpError(422, 'В списке не осталось продуктов с учётом твоих аллергий. Добавь другие продукты.', {code:'recipe_constraints'});
+  }
+  const blocked = cookingRejection(dish, enteredPantry);
   if (blocked) throw blockedRecipe(blocked);
   const maxTime = body.maxTime != null ? Number(body.maxTime) : null;
   if (maxTime !== null && (!Number.isInteger(maxTime) || maxTime < 5 || maxTime > 180)) {
@@ -499,11 +530,22 @@ function prepareRecipeRequest(body, fromPantry) {
     'Сначала оцени, безопасно ли блюдо и можно ли его приготовить дома с разумным результатом. Необычные, но рабочие сочетания допустимы. Не предлагай несъедобные вещества, опасное употребление сырой птицы или мясные и рыбные смузи.',
     fromPantry
       ? 'Не включай сомнительные варианты. У каждого подходящего рецепта укажи verdict: "ok". Если вариантов нет, верни {"recipes":[] }.'
-      : 'Для подходящего блюда укажи verdict: "ok". Если блюдо небезопасно или кулинарно непрактично, укажи verdict: "unsafe" или "impractical", пустые title, description, ingredients и steps, category "УЖИН", difficulty "Легко", time 5 и false для всех флагов диеты. Не давай инструкций для отклонённого блюда.',
+      : 'Для подходящего блюда укажи verdict: "ok". Если блюдо небезопасно или кулинарно непрактично, укажи verdict: "unsafe" или "impractical", пустые title, description, ingredients, prepSteps и steps, category "УЖИН", difficulty "Легко", time 5 и false для всех флагов диеты. Не давай инструкций для отклонённого блюда.',
     'Учитывай пожелания по диете. Если подходящий рецепт не может им соответствовать, не утверждай обратное в полях vegetarian, dairyFree и glutenFree.',
+    ...(kitchen.allergies.length ? [
+      'Аллергии обязательны: исключи указанные продукты, их производные и необязательные добавки с ними. Для составных продуктов уточняй нужный состав. Если безопасная замена невозможна, отклони вариант или верни пустой список.',
+      'Пиши только то, что нужно для готовки. Не называй исключённые аллергены в названии, описании и шагах даже для пояснения замены, пометки «без» или примера. Не обещай отсутствия следов или перекрёстного контакта.',
+    ] : []),
+    'При непустом equipment используй только перечисленные приборы и обычные нож, плиту, кастрюлю и сковороду. Без нужного прибора предложи выполнимый ручной способ или отклони вариант.',
     `Вайб по бюджету: ${budgetInstructions[recipeVibe.budget]}`,
     `Вайб по усилиям: ${effortInstructions[recipeVibe.effort]}`,
-    'Настройки времени, диеты и порций имеют приоритет над вайбом.',
+    'Настройки времени, диеты, аллергий, оборудования и порций имеют приоритет над вайбом.',
+    ...(!fromPantry && recipeVibe.budget === 'luxury' && (recipeVibe.effort === 'lazy' || (maxTime !== null && maxTime <= 30))
+      ? ['При щедром бюджете и нехватке времени покупай более подготовленные продукты, если это заметно упрощает подходящее блюдо: овощи уже нарезаны, рыба в виде филе без костей или в виде нарезки, если блюду подходит готовая слабосолёная рыба. Не подменяй свежий ингредиент солёным, если он должен быть свежим. Назови нужную форму товара в ingredients.']
+      : []),
+    ...(!fromPantry && recipeVibe.budget === 'economy' && recipeVibe.effort === 'creative' && (maxTime === null || maxTime > 30)
+      ? ['При экономном бюджете и готовности потратить время используй целый или менее обработанный продукт, только если это разумно дешевле для нужного количества. Укажи форму и закупочное количество в ingredients, учитывая отходы и выход съедобной части. В prepSteps пошагово объясни подготовку: например, как выпотрошить целую рыбу, убрать кости и нарезать филе.']
+      : []),
     ...(fromPantry ? ['Настрой меняет сочетания и способ приготовления, но не разрешает добавлять продукты сверх правил списка пользователя.'] : []),
     'Рассчитай количества ингредиентов на указанное число порций.',
     ...(maxTime === null ? [] : [`Постарайся уложиться в ${maxTime} минут вместе с подготовкой. Если это невозможно, укажи реальное время. Не сокращай время за счёт безопасного приготовления.`]),
@@ -514,11 +556,12 @@ function prepareRecipeRequest(body, fromPantry) {
       'Если список продуктов и ограничения подходят только для одного блюда, верни одно. Если подходящих блюд нет, верни пустой массив recipes.',
     ] : ['Включай обычные необходимые продукты и базовые приправы, если они нужны.']),
     'Для каждого ингредиента указывай понятное русское название, числовое количество и короткую единицу измерения (например: г, мл, шт., зубч., ст. л.).',
+    'Вынеси отдельную разделку, разморозку и подготовку необработанных ингредиентов в prepSteps. Если отдельной подготовки нет, верни []. Запиши основное приготовление блюда в steps, без повтора подготовки. Общее время включает оба этапа.',
     'Пиши шаги кратко: обычно 4–8 шагов, каждый не длиннее 350 символов.',
     'Шаги должны быть последовательными и включать достаточную термическую обработку мяса, птицы, рыбы и яиц.',
-    `Данные пользователя: ${JSON.stringify({ ...(fromPantry ? {} : {dish}), pantry, servings, diets, maxTime, recipeVibe })}`,
+    `Данные пользователя: ${JSON.stringify({ ...(fromPantry ? {} : {dish}), pantry, servings, diets, maxTime, recipeVibe, kitchen })}`,
   ].join('\n');
-  return { prompt, dish, servings, fromPantry, maxTime, diets, pantry, recipeVibe };
+  return { prompt, dish, servings, fromPantry, maxTime, diets, pantry, recipeVibe, kitchen };
 }
 
 function pantryProductName(value) {
@@ -541,8 +584,17 @@ function parseRecipe(text, prepared, providerName, provider) {
     if (candidate?.verdict !== 'ok') throw new HttpError(502, 'Модель не подтвердила, что рецепт пригоден для готовки.');
     const normalized = normalizeRecipe(candidate, prepared.servings, minIngredients);
     const issue = cookingRejection(normalized.title, normalized.ingredients.map(item => item.name));
-    if (issue || normalized.steps.some(step => serveRawPoultry.test(cookingText(step)) || unsafeIngredient.test(cookingText(step)))) {
+    if (issue || [...normalized.prepSteps, ...normalized.steps].some(step => serveRawPoultry.test(cookingText(step)) || unsafeIngredient.test(cookingText(step)))) {
       throw blockedRecipe(issue || 'unsafe');
+    }
+    const allergen = recipeAllergy(normalized, prepared.kitchen.allergies);
+    if (allergen) throw new RecipeKitchenError(`В рецепте нашлось совпадение с твоей аллергией «${allergen}». Попробуй попросить другое блюдо или подходящую замену.`);
+    if (missingKitchenEquipment(normalized, prepared.kitchen.equipment)) {
+      throw new RecipeKitchenError('Для этого варианта нужен прибор, которого нет в списке «Моя кухня». Попробуй попросить более простой способ.');
+    }
+    if (!normalized.prepSteps.length && normalized.ingredients.some(item => /(?:рыб|лосос|форел|семг|треск|карп|дорад|скумбр)/u.test(cookingText(item.name))
+      && /(?:целиком|цела[яю]|целый|тушк)/u.test(cookingText(item.name)))) {
+      throw new HttpError(502, 'В рецепте для целой рыбы пропущена разделка. Попробуй собрать рецепт ещё раз.');
     }
     return normalized;
   }
@@ -571,7 +623,7 @@ function parseRecipe(text, prepared, providerName, provider) {
       item = validateCandidate(variant, 1);
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
-      if (error.details?.code === 'recipe_blocked') safetyRejection = error;
+      if (error.status === 422) safetyRejection = error;
       continue;
     }
     const title = pantryProductName(item.title);
@@ -902,11 +954,8 @@ async function generateGroqRecipe(prepared, apiKey) {
   return { ...generated, model: result.model || groqModel };
 }
 
-async function requestRusapixRecipe(prepared, apiKey, shorten = false) {
+async function requestRusapixRecipe(prepared, apiKey, correction = '') {
   const schema = prepared.fromPantry ? pantryRecipesJsonSchema : recipeJsonSchema;
-  const compact = shorten
-    ? '\nДай короткий ответ одним полностью закрытым объектом JSON. В подборе верни максимум два блюда, в каждом используй короткие шаги.'
-    : '';
   let response;
   let result;
   try {
@@ -917,7 +966,7 @@ async function requestRusapixRecipe(prepared, apiKey, shorten = false) {
         model: rusapixModel,
         max_tokens: prepared.fromPantry ? 4096 : 2048,
         ...(rusapixModel.startsWith('deepseek/') ? { response_format: { type: 'json_object' } } : {}),
-        messages: [{ role: 'user', content: `${prepared.prompt}\nСхема JSON: ${JSON.stringify(schema)}\nВерни только объект JSON, без Markdown.${compact}` }],
+        messages: [{ role: 'user', content: `${prepared.prompt}\nСхема JSON: ${JSON.stringify(schema)}\nВерни только объект JSON, без Markdown.${correction}` }],
       }),
       redirect: 'error',
       signal: prepared.signal,
@@ -957,9 +1006,13 @@ async function generateRusapixRecipe(prepared, apiKey) {
   try {
     return await requestRusapixRecipe(prepared, apiKey);
   } catch (error) {
-    if (error.details?.code !== 'recipe_format' || prepared.signal.aborted) throw error;
+    if (prepared.signal.aborted) throw error;
+    if (error instanceof RecipeKitchenError) {
+      return requestRusapixRecipe(prepared, apiKey, '\nПредыдущий вариант не прошёл проверку кухни. Начни заново: используй минимальный набор простых продуктов и только доступные приборы. Исключённые продукты не должны появляться ни в одном текстовом поле.');
+    }
+    if (error.details?.code !== 'recipe_format') throw error;
     console.warn('RusAPIX: повторяю генерацию после некорректного формата.');
-    return requestRusapixRecipe(prepared, apiKey, true);
+    return requestRusapixRecipe(prepared, apiKey, '\nДай короткий ответ одним полностью закрытым объектом JSON. В подборе верни максимум два блюда, в каждом используй короткие шаги.');
   }
 }
 

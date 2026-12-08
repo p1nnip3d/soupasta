@@ -15,7 +15,8 @@ function historyEntry(id, value) {
     && isText(recipe.art) && Number.isInteger(recipe.servings) && recipe.servings > 0 && Number.isFinite(recipe.time)
     && Array.isArray(recipe.ingredients) && recipe.ingredients.every(item =>
       isText(item?.name) && isText(item.unit) && isText(item.key) && Number.isFinite(item.amount))
-    && Array.isArray(recipe.steps) && recipe.steps.every(isText))) return null;
+    && Array.isArray(recipe.steps) && recipe.steps.every(isText)
+    && (recipe.prepSteps === undefined || (Array.isArray(recipe.prepSteps) && recipe.prepSteps.every(isText))))) return null;
   return {id, createdAt:value.createdAt, request, recipes};
 }
 
@@ -154,13 +155,12 @@ const errorCopy = {
   'auth/network-request-failed': 'Не удалось подключиться. Проверь интернет.',
 };
 
-export async function connectRecipeAccount(config, history, refreshHistory, setStoreOwner) {
+export async function connectRecipeAccount(config, history, refreshHistory, setStoreOwner, storeLinkAvailable) {
   const dialog = document.getElementById('accountDialog');
   const button = document.getElementById('accountButton');
   const form = document.getElementById('accountForm');
   const email = form.elements.email;
   const password = form.elements.password;
-  const title = document.getElementById('accountTitle');
   const flowNote = document.getElementById('accountFlowNote');
   const submit = document.getElementById('accountSubmit');
   const swap = document.getElementById('accountSwap');
@@ -181,18 +181,12 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
     message.textContent = text;
     message.classList.toggle('error', error);
   };
-  button.hidden = false;
-  button.addEventListener('click', () => dialog.showModal());
-  document.getElementById('accountClose').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { password.value = ''; });
-
   let appSdk, authSdk, firestore;
   try {
     [appSdk, authSdk, firestore] = await Promise.all([
       import(firebaseSdk + 'firebase-app.js'), import(firebaseSdk + 'firebase-auth.js'), import(firebaseSdk + 'firebase-firestore.js'),
     ]);
   } catch {
-    title.textContent = 'Аккаунт SouPasta';
     setMessage('Вход временно недоступен. Обнови страницу и попробуй снова.', true);
     return;
   }
@@ -210,18 +204,17 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
     const user = updateUser;
     flowNote.hidden = Boolean(user);
     flowNote.textContent = {
-      login: 'Войди, чтобы сохранять историю рецептов между устройствами и подключить Yerevan City.',
+      login: 'Войди по почте, и история рецептов будет с тобой на любом устройстве.'
+        + (storeLinkAvailable ? ' Вход в магазин тоже можно сохранить в профиле.' : ''),
       register: 'После регистрации подтвердим твой адрес по ссылке в письме.',
       reset: 'Пришлём ссылку для восстановления пароля на твою почту.',
     }[mode];
     form.hidden = Boolean(user);
     summary.hidden = !user;
     footer.hidden = !user;
-    const buttonLabel = user ? 'Профиль' : 'Войти';
+    const buttonLabel = user ? 'Профиль' : 'Аккаунт';
     button.setAttribute('aria-label', buttonLabel);
     button.title = buttonLabel;
-    title.textContent = user ? 'Профиль'
-      : {login:'Войти', register:'Создать аккаунт', reset:'Восстановить пароль'}[mode];
     address.textContent = user?.email || '';
     details.textContent = user?.emailVerified ? 'История доступна на устройствах, где ты вошёл.'
       : 'Подтверди адрес по ссылке в письме, чтобы синхронизировать историю.';
@@ -274,7 +267,8 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
   async function act(action, failure = 'Не удалось выполнить запрос. Попробуй ещё раз.') {
     if (busy) return;
     busy = true;
-    dialog.querySelectorAll('button:not(#accountClose)').forEach(item => { item.disabled = true; });
+    const buttons = document.querySelectorAll('#soupastaAccountPanel button');
+    buttons.forEach(item => { item.disabled = true; });
     setMessage('');
     try {
       await action();
@@ -282,7 +276,7 @@ export async function connectRecipeAccount(config, history, refreshHistory, setS
       setMessage(errorCopy[error.code] || failure, true);
     } finally {
       busy = false;
-      dialog.querySelectorAll('button:not(#accountClose)').forEach(item => { item.disabled = false; });
+      buttons.forEach(item => { item.disabled = false; });
     }
   }
 

@@ -1,0 +1,128 @@
+.app-toolbar > .toolbar-scroll-edge { pointer-events: none; }
+.account-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.humanized-ui .account-choices .store-action[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.account-dialog #soupastaAccountPanel { gap: 0; }
+.account-dialog #accountStorePanel .account-flow-note { margin: 0; }
+#accountStorePanel .store-form input { min-width: min(155px, 100%); }
+.account-dialog #accountStorePanel .store-form > button { flex: 1 0 auto; }
+.kitchen-settings, .theme-setting { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.kitchen-settings > summary { padding-block: 4px; font-size: 15px; font-weight: 650; cursor: pointer; }
+.kitchen-settings > form { margin-top: 10px; }
+.account-dialog .kitchen-settings .account-flow-note { margin: 0; }
+.kitchen-settings small { color: var(--muted); line-height: 1.45; }
+.account-field :is(textarea, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #e4d8c6;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: 400 16px/1.4 var(--sans);
+}
+.account-field textarea { resize: vertical; }
+.kitchen-settings-shortcut { justify-self: start; }
+.recipe-prep { margin-bottom: 20px; }
+.recipe-allergy-note {
+  padding: 12px 14px;
+  border: 1px solid #edc58d;
+  border-radius: 12px;
+  background: #fff2df;
+  color: #733c12;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+:root[data-theme='dark'] { color-scheme: dark; }
+[data-theme='dark'] .humanized-ui {
+  --paper: #201c17;
+  --ink: #f6eee1;
+  --muted: #c6b8a5;
+  --line: #514438;
+  --surface: #29231d;
+  --raised: #342b22;
+  --control: #3c3024;
+  --accent-soft: #4d371c;
+  --accent-line: #876235;
+  --accent-ink: #ffe1a1;
+  --accent-text: #f2be65;
+  --glass-regular: rgba(48, 40, 32, .87);
+  --glass-edge: rgba(237, 210, 163, .27);
+  --glass-sheen: linear-gradient(150deg, rgba(246, 223, 190, .13), transparent 72%);
+  --glass-highlight: inset 0 1px 0 rgba(246, 223, 190, .15), 0 5px 18px rgba(0, 0, 0, .27);
+  --icon-ink: #f5dcc0;
+  --icon-fill: #9f7551;
+  --icon-highlight: #f6cd87;
+}
+[data-theme='dark'] .humanized-ui :is(.toolbar-icon-button, .tab-bar, .favorite) {
+  background: var(--glass-sheen), var(--glass-regular);
+  border-color: var(--glass-edge);
+  color: var(--ink);
+  box-shadow: var(--glass-highlight);
+}
+[data-theme='dark'] .humanized-ui .favorite[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+[data-theme='dark'] .humanized-ui .tab-link { color: var(--muted); }
+[data-theme='dark'] .humanized-ui .tab-link[aria-current='page'] { color: var(--accent-ink); }
+[data-theme='dark'] .humanized-ui .tab-bar::before { box-shadow: inset 0 0 0 1px var(--accent-line); }
+[data-theme='dark'] .humanized-ui .toolbar-history[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); }
+[data-theme='dark'] .toolbar-scroll-edge::after {
+  background: linear-gradient(#201c17 5%, rgba(32, 28, 23, .93) 32%, rgba(32, 28, 23, .68) 57%, transparent);
+}
+[data-theme='dark'] .humanized-ui :is(.card-title, .recipe-title, #resultsTitle, #cartTitle, .recipe-columns h3, .empty-state b, .recipe-vibe-heading, .account-heading h2, .profile-address, .store-auth-title, .store-product-title, .store-product-name, .store-cart-header h4, .store-cart-total, .shopping-box h3) {
+  color: var(--ink);
+}
+[data-theme='dark'] .humanized-ui :is(.home-intro, .recipe-mode-hint, .results-caption, .history-meta, .card-category, .card-description, .card-meta, .recipe-description, .ingredient-list, .steps, .shopping-copy, .shopping-note, .store-status, .store-auth-note, .store-product-detail, .store-product-hint, .store-product-title small, .store-cart-line, .store-address-row label, .store-message, .account-flow-note, .vibe-choice legend, .select-label, .pantry-status, footer, #accountDetails) {
+  color: var(--muted);
+}
+[data-theme='dark'] .humanized-ui :is(.card-meta, .ingredient-list li, .store-product-group, .store-cart-line, .store-cart-total, .profile-footer, .recipe-vibe-options) { border-color: var(--line); }
+[data-theme='dark'] .humanized-ui :is(.recipe-card, .recipe-sheet, .empty-state, .account-dialog, .recipe-entry-form) {
+  border-color: var(--line);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .19);
+}
+[data-theme='dark'] .humanized-ui .recipe-entry-form:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px #493a26; }
+[data-theme='dark'] .humanized-ui :is(.recipe-mode-switch, .shopping-box, .store-auth, .store-connected, .store-cart, .store-product, .profile-identity, .account-store-section, .recipe-entry-form .recipe-vibe, .finder-options, .dish-maker-feedback) {
+  border-color: var(--line);
+  background: var(--raised);
+  box-shadow: none;
+}
+[data-theme='dark'] .humanized-ui :is(.recipe-entry-form #ingredientInput, .recipe-mode-button, .account-field input, .account-field textarea, select, .store-form input, .product-quantity) { color: var(--ink); }
+[data-theme='dark'] .humanized-ui :is(.account-field input, .account-field textarea, select, .store-form input, .product-quantity) {
+  border-color: var(--line);
+  background: var(--paper);
+}
+[data-theme='dark'] .humanized-ui .recipe-entry-form #ingredientInput::placeholder { color: var(--muted); }
+[data-theme='dark'] .humanized-ui :is(.store-link, .store-action:not(.primary-small, .toolbar-icon-button), .store-select-product, .card-meta .open-recipe, .suggestion, .diet span, .recipe-entry-form .vibe-menu-toggle, .recipe-entry-form .vibe-option span, .vibe-panel-close, .random-button, .ingredient-chip, .serving-control, .serving-control button, .recipe-origin, .match-badge, .store-product-image, .dish-maker-feedback-icon) {
+  border-color: var(--line);
+  background: var(--control);
+  color: var(--ink);
+}
+[data-theme='dark'] .humanized-ui :is(.recipe-mode-button.is-active, .recipe-entry-form .vibe-menu-toggle.is-open, .recipe-entry-form .vibe-option input:checked + span, .diet input:checked + span, .account-choices .store-action[aria-pressed='true'], .store-product.selected, .store-product.selected .store-select-product, .recipe-origin[data-origin='ai'], .recipe-vibe-result) {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+[data-theme='dark'] .humanized-ui :is(.primary, .dish-maker-submit, .store-action.primary-small) {
+  color: #3c220d;
+  --icon-ink: #3c220d;
+}
+[data-theme='dark'] .humanized-ui :is(.profile-store-status, .store-message.success, .account-message, .dish-maker-feedback-label) { color: #c4d6a4; }
+[data-theme='dark'] .humanized-ui :is(.store-message.error, .account-message.error, .pantry-status.error, .store-cart-remove, .dish-maker-feedback.error .dish-maker-feedback-label) { color: #ffb396; }
+[data-theme='dark'] .humanized-ui :is(.recipe-allergy-note, .dish-maker-feedback.error) {
+  border-color: #806245;
+  background: #402a20;
+  color: #ffd2ab;
+}
+[data-theme='dark'] .account-dialog::backdrop { background: rgba(0, 0, 0, .56); }
+[data-theme='dark'] .humanized-ui :is(.card-art, .recipe-cover) { background: linear-gradient(#271f1955, #271f1955), var(--art); }
+[data-theme='dark'] .humanized-ui :focus-visible { outline-color: var(--accent-text); }
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme='dark'] .humanized-ui :is(.toolbar-icon-button, .tab-bar, .favorite) { background: var(--surface); }
+  [data-theme='dark'] .toolbar-scroll-edge::after { background: linear-gradient(var(--paper) 58%, transparent); }
+}
