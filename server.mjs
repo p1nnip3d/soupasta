@@ -528,12 +528,13 @@ function pantryProductName(value) {
 }
 
 function parseRecipe(text, prepared, providerName, provider) {
-  if (!text) throw new HttpError(502, `${providerName} не вернул текст рецепта. Попробуй ещё раз.`);
+  const malformed = { code: 'recipe_format' };
+  if (!text) throw new HttpError(502, `${providerName} не вернул текст рецепта. Попробуй ещё раз.`, malformed);
   let recipe;
   try {
     recipe = JSON.parse(text);
   } catch {
-    throw new HttpError(502, `${providerName} вернул рецепт в неожиданном формате. Попробуй ещё раз.`);
+    throw new HttpError(502, `${providerName} вернул рецепт в неожиданном формате. Попробуй ещё раз.`, malformed);
   }
   function validateCandidate(candidate, minIngredients) {
     if (candidate?.verdict === 'unsafe' || candidate?.verdict === 'impractical') throw blockedRecipe(candidate.verdict);
@@ -901,8 +902,11 @@ async function generateGroqRecipe(prepared, apiKey) {
   return { ...generated, model: result.model || groqModel };
 }
 
-async function generateRusapixRecipe(prepared, apiKey) {
+async function requestRusapixRecipe(prepared, apiKey, shorten = false) {
   const schema = prepared.fromPantry ? pantryRecipesJsonSchema : recipeJsonSchema;
+  const compact = shorten
+    ? '\nДай короткий ответ одним полностью закрытым объектом JSON. В подборе верни максимум два блюда, в каждом используй короткие шаги.'
+    : '';
   let response;
   let result;
   try {
@@ -913,7 +917,7 @@ async function generateRusapixRecipe(prepared, apiKey) {
         model: rusapixModel,
         max_tokens: prepared.fromPantry ? 4096 : 2048,
         ...(rusapixModel.startsWith('deepseek/') ? { response_format: { type: 'json_object' } } : {}),
-        messages: [{ role: 'user', content: `${prepared.prompt}\nСхема JSON: ${JSON.stringify(schema)}\nВерни только объект JSON, без Markdown.` }],
+        messages: [{ role: 'user', content: `${prepared.prompt}\nСхема JSON: ${JSON.stringify(schema)}\nВерни только объект JSON, без Markdown.${compact}` }],
       }),
       redirect: 'error',
       signal: prepared.signal,
@@ -940,11 +944,23 @@ async function generateRusapixRecipe(prepared, apiKey) {
   }
 
   const choice = result?.choices?.[0];
-  if (choice?.finish_reason === 'length') throw new HttpError(502, 'RusAPIX не успел дописать рецепт в пределах лимита токенов.');
+  if (choice?.finish_reason === 'length') {
+    throw new HttpError(502, 'RusAPIX не успел дописать рецепт в пределах лимита токенов.', { code: 'recipe_format' });
+  }
   const content = choice?.message?.content;
   const text = typeof content === 'string' ? content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1') : '';
   const generated = parseRecipe(text, prepared, 'RusAPIX', 'rusapix');
   return { ...generated, model: result.model || rusapixModel };
+}
+
+async function generateRusapixRecipe(prepared, apiKey) {
+  try {
+    return await requestRusapixRecipe(prepared, apiKey);
+  } catch (error) {
+    if (error.details?.code !== 'recipe_format' || prepared.signal.aborted) throw error;
+    console.warn('RusAPIX: повторяю генерацию после некорректного формата.');
+    return requestRusapixRecipe(prepared, apiKey, true);
+  }
 }
 
 function recipeRelevanceScore(result, prepared) {
