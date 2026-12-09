@@ -1608,6 +1608,25 @@
           <h1 id="homeTitle" tabindex="-1">Что приготовить <em>сегодня?</em></h1>
           <p class="home-intro" hidden>Напиши, чего хочется, или расскажи, что есть дома.</p>
           <section class="home-action-card recipe-entry-card" id="recipeEntry" data-recipe-mode="dish" aria-label="Подбор рецепта">
+            <div class="home-mood" id="homeMood">
+              <details>
+                <summary class="store-action mood-action"><span data-ui-icon="sparkle" aria-hidden="true"></span>По настроению</summary>
+                <form class="mood-options" id="moodForm">
+                  <label>Чего тебе сейчас хочется?
+                    <textarea name="description" rows="3" maxlength="200" placeholder="Хочется чего-то тёплого и простого после долгого дня" required></textarea>
+                  </label>
+                  <label id="moodFollowup" hidden><span id="moodQuestion"></span>
+                    <input name="answer" maxlength="120" placeholder="Напиши короткий ответ">
+                  </label>
+                  <div class="recipe-feedback-actions">
+                    <button class="store-action primary-small" type="submit">Подобрать блюдо</button>
+                    <button class="store-action" type="submit" id="moodSkip" value="skip" hidden>Пропустить вопрос</button>
+                  </div>
+                  <p id="moodStatus" role="status"></p>
+                </form>
+              </details>
+              <button class="store-action mood-action" id="randomButton" type="button"><span data-ui-icon="shuffle"></span>Удиви меня</button>
+            </div>
             <div class="recipe-mode-switch" role="group" aria-label="Как подбираем рецепт">
               <button type="button" class="recipe-mode-button is-active" data-recipe-mode-button="dish" aria-pressed="true">Знаю блюдо</button>
               <button type="button" class="recipe-mode-button" data-recipe-mode-button="pantry" aria-pressed="false">Есть продукты</button>
@@ -1684,25 +1703,6 @@
             </section>
             </div>
           </section>
-          <div class="home-mood" id="homeMood">
-            <details>
-              <summary class="store-action mood-action"><span data-ui-icon="sparkle" aria-hidden="true"></span>По настроению</summary>
-              <form class="mood-options" id="moodForm">
-                <label>Чего тебе сейчас хочется?
-                  <textarea name="description" rows="3" maxlength="200" placeholder="Хочется чего-то тёплого и простого после долгого дня" required></textarea>
-                </label>
-                <label id="moodFollowup" hidden><span id="moodQuestion"></span>
-                  <input name="answer" maxlength="120" placeholder="Напиши короткий ответ">
-                </label>
-                <div class="recipe-feedback-actions">
-                  <button class="store-action primary-small" type="submit">Подобрать блюдо</button>
-                  <button class="store-action" type="submit" id="moodSkip" value="skip" hidden>Пропустить вопрос</button>
-                </div>
-                <p id="moodStatus" role="status"></p>
-              </form>
-            </details>
-            <button class="store-action mood-action" id="randomButton" type="button"><span data-ui-icon="shuffle"></span>Удиви меня</button>
-          </div>
           <div class="dish-maker-feedback" id="dishPromptFeedback" role="status" aria-live="polite" aria-atomic="true" hidden>
             <span class="dish-maker-feedback-icon" data-ui-icon="cookingPot" aria-hidden="true"></span>
             <div class="dish-maker-feedback-copy">
