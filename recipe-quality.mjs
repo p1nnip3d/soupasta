@@ -46,3 +46,53 @@ export function recipeArtworkKey(title) {
   if (/(?:^|\s)(?:курица|цыпленок)(?= |$)/u.test(main)) return 'chicken';
   return 'plate';
 }
+
+// Remove a solid backdrop from the connected area touching the edges. Keeping
+// interior pixels preserves white plates and light ingredients enclosed by outlines.
+export function dishCutoutBounds(pixels, width, height) {
+  const length = width * height;
+  const seed = [0, width - 1, length - width, length - 1];
+  const rgb = index => pixels.subarray(index * 4, index * 4 + 3);
+  const colorDistance = (a, b) => Math.max(...a.map((value, i) => Math.abs(value - b[i])));
+  if (!seed.some(index => pixels[index * 4 + 3] < 80)) {
+    const colors = seed.map(rgb);
+    const reference = colors.find(color => colors.filter(other => colorDistance(color, other) <= 20).length >= 3);
+    if (!reference) return null;
+    const visited = new Uint8Array(length);
+    const queue = new Uint32Array(length);
+    let size = 0;
+    function enqueue(index) {
+      if (visited[index]) return;
+      visited[index] = 1;
+      const offset = index * 4;
+      const difference = Math.max(Math.abs(pixels[offset] - reference[0]), Math.abs(pixels[offset + 1] - reference[1]),
+        Math.abs(pixels[offset + 2] - reference[2]));
+      if (difference <= 36) queue[size++] = index;
+    }
+    for (let x = 0; x < width; x++) { enqueue(x); enqueue(length - width + x); }
+    for (let y = 0; y < height; y++) { enqueue(y * width); enqueue(y * width + width - 1); }
+    for (let i = 0; i < size; i++) {
+      const index = queue[i];
+      const x = index % width;
+      if (x > 0) enqueue(index - 1);
+      if (x + 1 < width) enqueue(index + 1);
+      if (index >= width) enqueue(index - width);
+      if (index + width < length) enqueue(index + width);
+    }
+    if (size < length * 0.14 || size > length * 0.95) return null;
+    for (let i = 0; i < size; i++) pixels[queue[i] * 4 + 3] = 0;
+  }
+
+  let left = width, right = -1, top = height, bottom = -1;
+  for (let i = 0; i < length; i++) {
+    if (pixels[i * 4 + 3] < 80) continue;
+    const x = i % width;
+    const y = Math.floor(i / width);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  if (right - left < width * 0.12 || bottom - top < height * 0.12) return null;
+  return {left, top, width:right - left + 1, height:bottom - top + 1};
+}

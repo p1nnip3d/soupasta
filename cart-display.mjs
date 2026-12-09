@@ -13,17 +13,45 @@ export function cartPhoto(...values) {
   return '';
 }
 
-export function addCartRecipe(entries, product, recipe) {
+export function addCartRecipe(entries, product, recipe, amount, previousQuantity = 0) {
   const id = String(product.id);
-  const previous = entries[id];
+  const previous = previousQuantity ? reconcileCartEntry(entries[id], previousQuantity) : undefined;
   const recipes = (previous?.recipes || []).filter(item => item.id !== recipe.id);
+  const amounts = {...previous?.amounts};
+  if (!previous?.amounts && previous?.recipes.length === 1) amounts[previous.recipes[0].id] = previousQuantity;
   const { title, artKey } = recipe;
+  amounts[recipe.id] = (amounts[recipe.id] || 0) + amount;
   return { ...entries, [id]: {
     photo: cartPhoto(product.photo, previous?.photo),
     minimumWeight: product.minimumWeight ?? previous?.minimumWeight,
     weightStep: product.weightStep ?? previous?.weightStep,
     recipes: [...recipes, {id:recipe.id, title, artKey}],
+    amounts,
   }};
+}
+
+export function reconcileCartEntry(entry, quantity) {
+  if (!entry?.amounts) return entry;
+  const amounts = {...entry.amounts};
+  let excess = Math.max(0, Object.values(amounts).reduce((sum,amount) => sum + amount,0) - quantity);
+  for (const recipe of [...entry.recipes].reverse()) {
+    const decrease = Math.min(excess, amounts[recipe.id] || 0);
+    if (decrease > 0) amounts[recipe.id] -= decrease;
+    excess -= decrease;
+  }
+  const recipes = entry.recipes.filter(recipe => amounts[recipe.id] !== 0);
+  return {...entry,recipes,amounts:Object.fromEntries(Object.entries(amounts).filter(([,amount]) => amount > 0))};
+}
+
+export function cartRecipeQuantity(item, entry, recipeId) {
+  const {quantity} = cartLineQuantity(item,entry);
+  if (!recipeId) return quantity;
+  const recipeAmount = entry?.amounts?.[recipeId];
+  if (recipeAmount > 0) {
+    const others = Object.entries(entry.amounts).reduce((sum,[id,amount]) => sum + (id !== recipeId ? amount : 0),0);
+    return Math.min(recipeAmount,Math.max(0,quantity-others));
+  }
+  return !entry?.amounts && entry?.recipes.length === 1 ? quantity : 0;
 }
 
 export function groupCart(items, entries) {
@@ -32,21 +60,25 @@ export function groupCart(items, entries) {
     const id = cartProductId(item);
     const tracked = entries[id];
     const recipes = tracked?.recipes || [];
-    const recipe = recipes.length === 1 ? recipes[0] : null;
-    const group = recipe?.id ?? (recipes.length ? 'shared' : 'unassigned');
-    if (!groups.has(group)) groups.set(group, {recipe, shared:recipes.length > 1, products:[]});
-    groups.get(group).products.push({
+    const row = {
       item, id, recipes,
       photo: cartPhoto(tracked?.photo, item.photo, item.imageUrl, item.image,
         item.product?.photo, item.product?.imageUrl, item.product?.image),
-    });
+    };
+    for (const recipe of recipes.length ? recipes : [null]) {
+      const group = recipe?.id ?? null;
+      if (!groups.has(group)) groups.set(group, {recipe,products:[]});
+      groups.get(group).products.push(row);
+    }
   }
-  return [...groups.values()].sort((a, b) => Number(!a.recipe) - Number(!b.recipe) || Number(b.shared) - Number(a.shared));
+  return [...groups.values()].sort((a, b) => Number(!a.recipe) - Number(!b.recipe));
 }
 
 export function visibleCartEntries(entries, items) {
-  const ids = new Set(items.map(cartProductId));
-  return Object.fromEntries(Object.entries(entries).filter(([id]) => ids.has(id)));
+  return Object.fromEntries(items.flatMap(item => {
+    const id = cartProductId(item);
+    return entries[id] ? [[id,reconcileCartEntry(entries[id],cartLineQuantity(item,entries[id]).quantity)]] : [];
+  }));
 }
 
 export function cartLineQuantity(item, entry = {}) {
@@ -58,9 +90,15 @@ export function cartLineQuantity(item, entry = {}) {
   return {weighted, quantity, minimum, step, available};
 }
 
-export function nextCartQuantity(item, entry, change) {
+export function nextCartQuantity(item, entry, change, recipeId = '') {
   const {quantity, minimum, step, available} = cartLineQuantity(item, entry);
-  if (change < 0) return quantity <= minimum ? 0 : Math.max(minimum, quantity - step);
+  const assigned = cartRecipeQuantity(item,entry,recipeId);
+  if (change < 0) {
+    if (!assigned) return null;
+    const nextAssigned = assigned <= minimum ? 0 : Math.max(minimum, assigned-step);
+    const remaining = quantity - assigned + nextAssigned;
+    return {total:remaining ? Math.max(minimum,remaining) : 0,assigned:nextAssigned};
+  }
   const next = Math.max(minimum, quantity + step);
-  return available !== null && next > available ? null : next;
+  return available !== null && next > available ? null : {total:next,assigned:assigned+next-quantity};
 }

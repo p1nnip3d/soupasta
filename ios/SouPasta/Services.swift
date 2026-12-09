@@ -207,21 +207,21 @@ actor SouPastaAPI {
         let _: Empty = try await post("login/confirm", ["phone": phone, "code": code], access: access)
     }
 
-    func options(_ item: Ingredient, in recipe: Recipe, scale: Double, allergies: [String], address: Int?, access: ShopAccess) async throws -> Options {
-        guard let lookup = catalogMatcher?.lookup(item, recipe: recipe, scale: scale, allergies: allergies) else {
+    func options(_ item: Ingredient, title: String, scale: Double, allergies: [String], address: Int?, access: ShopAccess) async throws -> Options {
+        guard let lookup = catalogMatcher?.lookup(item, title: title, scale: scale, allergies: allergies) else {
             var parameters: [String: Any] = [
                 "name": item.name, "unit": item.unit, "amount": item.amount * scale,
-                "recipeTitle": recipe.title, "allergies": allergies,
+                "recipeTitle": title, "allergies": allergies,
             ]
             if let address { parameters["addressId"] = address }
             return try await post("products/options", parameters, access: access)
         }
         var candidates: [String: [String: Any]] = [:]
-        var matches: [[String: Any]] = []
+        var scannedAll = true
         var catalogFailure: Error?
         var successfulPages = 0
         for query in lookup.queries {
-            for page in 1...2 {
+            for page in 1...lookup.pageLimit {
                 try Task.checkCancellation()
                 var parameters: [String: Any] = ["query": query, "page": page]
                 if let address { parameters["addressId"] = address }
@@ -240,6 +240,7 @@ actor SouPastaAPI {
                     }
                     let pageCount = envelope["pageCount"] as? Int ?? 0
                     if pageCount <= page { break }
+                    if page == lookup.pageLimit { scannedAll = false }
                 } catch let error as ServiceError where error.status == 401 || error.status == 403 || error.status == 429 {
                     throw error
                 } catch {
@@ -248,11 +249,12 @@ actor SouPastaAPI {
                     break
                 }
             }
-            matches = lookup.rank(Array(candidates.values))
-            if lookup.enough(matches) { break }
         }
         if successfulPages == 0, let catalogFailure { throw catalogFailure }
-        let topMatches = Array(matches.prefix(3))
+        let found = Array(candidates.values)
+        let matches = lookup.rank(found)
+        let verified = matches.isEmpty && scannedAll && catalogFailure == nil ? lookup.substitutes(found) : matches
+        let topMatches = Array(verified.prefix(3))
         let products = try JSONDecoder().decode([ProductOption].self, from: JSONSerialization.data(withJSONObject: topMatches))
         let hint = lookup.queries.isEmpty ? lookup.hint : lookup.productHint(item, matches: topMatches)
         return .init(products: products, hint: hint)

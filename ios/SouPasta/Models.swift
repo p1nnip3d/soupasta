@@ -222,6 +222,8 @@ struct ProductOption: Decodable, Identifiable, Sendable {
     let minimum: Int
     let step: Int
     let knownQuantity: Bool
+    let purchaseCost: Double?
+    let substitute: Bool
     let available: Int?
     let photo: URL?
 
@@ -246,12 +248,15 @@ struct ProductOption: Decodable, Identifiable, Sendable {
         minimum = isKilogram ? max(1, (try? data.identifier(.minimumWeight)) ?? 100) : 1
         step = isKilogram ? max(1, (try? data.identifier(.weightStep)) ?? 50) : 1
         knownQuantity = (try? data.decode(Bool.self, forKey: .knownQuantity)) ?? false
+        purchaseCost = data.number(.purchaseCost)
+        substitute = (try? data.decode(Bool.self, forKey: .substitute)) ?? false
         let stock = try? data.nestedContainer(keyedBy: CodingKeys.self, forKey: .stockDetails)
         available = try? stock?.identifier(isKilogram ? .availableWeight : .availableCount)
         photo = data.firstText([.photo]).flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
 
     enum CodingKeys: String, CodingKey {
+        case purchaseCost, substitute
         case id, nameRu, nameEn, nameArm, name, price, isKilogram, purchaseQuantity, minimumWeight, weightStep, knownQuantity, photo
         case stockDetails, availableWeight, availableCount
     }

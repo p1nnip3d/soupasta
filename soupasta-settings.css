@@ -456,7 +456,7 @@
 
 .humanized-ui .tab-bar { max-width: 480px; }
 .humanized-ui .tab-link { font-size: clamp(.58rem, 2.4vw, .75rem); min-width: 0; }
-.humanized-ui .card-art > .pixel-icon, .humanized-ui [data-dish-illustration] > .pixel-icon {
+.humanized-ui .card-art > .pixel-icon, .humanized-ui :is([data-dish-illustration], [data-card-illustration]) > .pixel-icon {
   width: 66px; height: 66px; opacity: .85;
 }
 .week-view { max-width: 680px; margin-inline: auto; }
@@ -483,6 +483,7 @@
 .week-options { border-top: 1px solid var(--line); padding-top: 7px; min-width: 0; }
 .week-options summary { font-weight: 600; cursor: pointer; padding-block: 6px; font-size: 13px; }
 .week-extra { display: grid; gap: 10px; padding-top: 10px; }
+.week-extra[hidden] { display: none; }
 .week-days { display: flex; flex-wrap: wrap; gap: 5px; }
 .week-survey .week-check { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 5px 6px; }
 .week-check input { accent-color: var(--accent); }
@@ -513,3 +514,66 @@
 @media (max-width: 370px) {
   .week-price-row { grid-template-columns: minmax(0,1fr) 76px 76px; }
 }
+
+.home-mood { margin-block: 12px 0; }
+.recipe-rating-status, .cart-recipe-subtotal {
+  font-size: .875rem;
+  color: var(--accent-ink);
+}
+.recipe-rating-status:empty { display: none; }
+.recipe-rating [aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line, var(--line));
+}
+.cart-recipe-subtotal {
+  text-align: end;
+  margin: 10px 0 0;
+}
+.week-goals { margin-block-start: 10px; }
+.week-day > [data-week-city] { margin-block-start: 8px; }
+#weeklyCity { scroll-margin-top: 104px; }
+
+@media (max-width: 540px) and (max-height: 740px) {
+  .humanized-ui .home-hero { padding-block-start: 6px; }
+  .humanized-ui .home-hero .home-hero-art { width: 44px; margin-block-end: 6px; }
+  .humanized-ui .home-hero h1 { font-size: clamp(30px, 8vw, 38px); margin-block-end: 8px; }
+  .recipe-entry-form #ingredientInput { height: 60px; min-height: 60px; }
+  .home-mood { margin-block-start: 8px; }
+}
+
+[data-card-illustration], [data-dish-illustration] { display: grid; place-items: center; }
+
+#weeklyCity[hidden], .saved-weekly-menus[hidden] { display: none; }
+.saved-weekly-menus { margin-bottom: 18px; }
+.saved-weekly-menus h2 { margin: 0 0 10px; }
+.week-saved-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.week-saved-actions [role="status"]:empty { display: none; }
+.week-taste {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 36px);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.week-taste::backdrop { background: rgba(21, 15, 9, .55); }
+.week-taste h2 { margin: 0; }
+.week-taste-card {
+  touch-action: pan-y;
+  user-select: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: grab;
+  margin: 14px 0;
+}
+.week-taste-card h3 { margin: 12px 14px 4px; }
+.week-taste-card p { margin: 0 14px 14px; color: var(--muted); }
+.week-taste-art {
+  display: grid;
+  place-items: center;
+  min-height: 138px;
+  background: var(--accent-soft);
+}
+.week-taste-art .pixel-art { width: 108px; height: 108px; object-fit: contain; }

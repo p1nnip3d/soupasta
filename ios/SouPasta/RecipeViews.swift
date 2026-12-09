@@ -120,11 +120,12 @@ private struct FavoriteRecipeButton: View {
     }
 }
 
-private struct RecipeCover: View {
+struct RecipeCover: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(AppModel.self) private var model
     let recipe: Recipe
     var expanded = false
-    var illustration: UIImage?
+    @State private var illustration: UIImage?
 
     private var imageName: String {
         let name = recipe.illustrationKey
@@ -139,9 +140,8 @@ private struct RecipeCover: View {
                     if let illustration {
                         Image(uiImage: illustration)
                             .resizable()
-                            .scaledToFill()
-                            .frame(width: 120, height: 120)
-                            .clipShape(.rect(cornerRadius: 13))
+                            .scaledToFit()
+                            .frame(width: 136, height: 136)
                     } else if recipe.illustrationKey != "plate" {
                         Image(imageName)
                             .resizable()
@@ -149,7 +149,7 @@ private struct RecipeCover: View {
                             .scaledToFit()
                             .frame(width: expanded ? 120 : 126, height: expanded ? 120 : 126)
                     } else {
-                        Image("RecipePot")
+                        Image("Plate")
                             .resizable().interpolation(.none).scaledToFit()
                             .frame(width: 58, height: 58)
                     }
@@ -159,6 +159,12 @@ private struct RecipeCover: View {
             .frame(height: expanded ? 164 : 170)
             .clipped()
             .accessibilityHidden(true)
+            .task(id: recipe.id) {
+                illustration = nil
+                guard recipe.canLoadIllustration else { return }
+                let data = await model.illustration(for: recipe)
+                if !Task.isCancelled { illustration = data.flatMap { UIImage(data: $0) } }
+            }
     }
 }
 
@@ -189,6 +195,7 @@ struct RecipesView: View {
     let emptyTitle: String
     let emptyCopy: String
     var showsToday = false
+    var showsSavedMenus = false
 
     var body: some View {
         ScrollView {
@@ -199,7 +206,24 @@ struct RecipesView: View {
                     ForEach(recommendations) { RecipeTile(recipe: $0) }
                 }
                 RecipeHeading(title: title)
-                if recipes.isEmpty {
+                if showsSavedMenus && !model.savedWeeklyMenus.isEmpty {
+                    Text("Меню на неделю")
+                        .font(RecipeStyle.font(18, relativeTo: .headline, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(model.savedWeeklyMenus) { archived in
+                        VStack(alignment: .leading, spacing: 8) {
+                            LabeledContent(archived.createdAt.formatted(date: .abbreviated, time: .omitted),
+                                           value: money(archived.plan.shopping.total))
+                            NavigationLink("Открыть меню", value: Route.weeklyMenu(archived.id))
+                                .buttonStyle(StoreButtonStyle())
+                            Button("Убрать из сохранённого") { model.removeWeeklyMenu(archived.id) }
+                                .buttonStyle(StoreButtonStyle())
+                        }
+                        .padding(12)
+                        .modifier(RecipeOutline())
+                    }
+                }
+                if recipes.isEmpty && (!showsSavedMenus || model.savedWeeklyMenus.isEmpty) {
                     RecipeEmpty(title: emptyTitle, copy: emptyCopy)
                 }
                 ForEach(recipes.filter { recipe in !recommendations.contains { $0.id == recipe.id } }) { recipe in
@@ -295,9 +319,10 @@ struct RecipeView: View {
     @Environment(AppModel.self) private var model
     let recipe: Recipe
     var connectStore: () -> Void
+    var openCart: () -> Void
     var openRecipe: (Recipe) -> Void
     @State private var servings = 2
-    @State private var illustration: UIImage?
+    @FocusState private var editingRevision: Bool
     @State private var estimate: RecipeCostEstimate?
     @State private var nutrients: RecipeNutrition?
 
@@ -308,34 +333,37 @@ struct RecipeView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                RecipeCover(recipe: recipe, expanded: true, illustration: illustration)
-                VStack(alignment: .leading, spacing: 19) {
-                    introduction
-                    portions
-                    if let nutrients { nutritionCard(nutrients) }
-                    if let estimate { priceEstimate(estimate) }
-                    ingredients
-                    if recipe.isGenerated && recipe.hasBrokenInstructions {
-                        RecipeHeading(title: "Как приготовить")
-                    } else {
-                        if let steps = recipe.prepSteps, !steps.isEmpty {
-                            instructions("Подготовка продуктов", steps: steps)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    RecipeCover(recipe: recipe, expanded: true)
+                    VStack(alignment: .leading, spacing: 19) {
+                        introduction
+                        portions
+                        if let nutrients { nutritionCard(nutrients) }
+                        if let estimate { priceEstimate(estimate) }
+                        ingredients
+                        if recipe.isGenerated && recipe.hasBrokenInstructions {
+                            RecipeHeading(title: "Как приготовить")
+                        } else {
+                            if let steps = recipe.prepSteps, !steps.isEmpty {
+                                instructions("Подготовка продуктов", steps: steps)
+                            }
+                            instructions("Как приготовить", steps: recipe.steps)
                         }
-                        instructions("Как приготовить", steps: recipe.steps)
+                        RecipeFeedbackPanel(recipe: recipe, servings: servings, openRecipe: openRecipe, editFocus: $editingRevision)
+                        RecipeCartPanel(recipe: recipe, servings: servings, pantry: request?.kind == .pantry ? request?.pantry ?? [] : [],
+                                        signIn: connectStore, openCart: openCart, reportCost: { estimate = $0 })
                     }
-                    RecipeFeedbackPanel(recipe: recipe, servings: servings, openRecipe: openRecipe)
-                    RecipeCartPanel(recipe: recipe, servings: servings, pantry: request?.kind == .pantry ? request?.pantry ?? [] : [],
-                                    signIn: connectStore, openRecipe: openRecipe, reportCost: { estimate = $0 })
+                    .padding(.horizontal, 19)
+                    .padding(.top, 23)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 19)
-                .padding(.top, 23)
-                .padding(.bottom, 24)
+                .modifier(RecipeOutline(radius: 17))
+                .padding(.bottom, 20)
+                .modifier(RecipePageMargins())
             }
-            .modifier(RecipeOutline(radius: 17))
-            .padding(.bottom, 20)
-            .modifier(RecipePageMargins())
+            .revealKeyboardAction(editingRevision ? .revise : nil, using: proxy)
         }
         .background(RecipeStyle.paper)
         .navigationTitle("Рецепт")
@@ -346,10 +374,7 @@ struct RecipeView: View {
         }
         .onAppear { servings = max(1, recipe.servings) }
         .task(id: recipe.id) {
-            illustration = nil
             nutrients = WeeklyEngine.nutrition(recipe)
-            let data = await model.illustration(for: recipe)
-            if !Task.isCancelled { illustration = data.flatMap { UIImage(data: $0) } }
         }
     }
 
@@ -409,10 +434,10 @@ struct RecipeView: View {
 
     private func nutritionCard(_ value: RecipeNutrition) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("КБЖУ на порцию").fontWeight(.semibold)
+            Text("Примерное КБЖУ на порцию").fontWeight(.semibold)
             Text(value.line()).monospacedDigit()
-            if let count = value.missing, count > 0, let matched = value.matched {
-                Text("Учтено \(matched) из \(matched + count) ингредиентов.")
+            if let ingredients = value.missingIngredients, !ingredients.isEmpty {
+                Text("Пока без расчёта: " + ingredients.joined(separator: ", ") + ".")
                     .font(RecipeStyle.font(12)).foregroundStyle(RecipeStyle.muted)
             } else {
                 Text("Примерно, по весу ингредиентов.")

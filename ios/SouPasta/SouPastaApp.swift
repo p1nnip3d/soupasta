@@ -11,6 +11,9 @@ struct SouPastaApp: App {
             RootView()
                 .environment(model)
                 .preferredColorScheme(theme.colorScheme)
+                .sensoryFeedback(.success, trigger: model.generationCompletionCount) { _, _ in
+                    phase == .active
+                }
                 .task { await model.restore() }
                 .onChange(of: phase) { _, phase in
                     if phase == .active { Task { await model.syncHistory() } }
@@ -41,6 +44,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 }
 
 enum Route: Hashable {
+    case weeklyMenu(UUID)
     case history
     case recipe(Recipe)
 }
@@ -76,6 +80,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var keyboardVisible = false
     @State private var dockWidth: CGFloat = 0
+    @State private var dockHeight: CGFloat = 64
     @GestureState private var dockDrag: CGFloat?
     @State private var selection = Section.home
     @State private var home: [Route] = []
@@ -94,6 +99,7 @@ struct RootView: View {
                 if !keyboardVisible { dock.offset(y: dockDrop) }
             }
         }
+        .background { RecipeStyle.paper.ignoresSafeArea() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardVisible = true
         }
@@ -118,7 +124,11 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $selection) {
             Tab("Главная", image: "NavHome", value: .home) {
-                stack($home) { HomeView(illustration: homeIllustration) { home.append(.recipe($0)) } }
+                stack($home) {
+                    HomeView(illustration: homeIllustration,
+                             isCurrent: selection == .home && home.isEmpty && !profile && !storeLogin,
+                             dockClearance: keyboardVisible ? 0 : dockHeight) { home.append(.recipe($0)) }
+                }
             }
             Tab("Рецепты", image: "NavRecipes", value: .recipes) {
                 stack($recipes) {
@@ -130,7 +140,8 @@ struct RootView: View {
             }
             Tab("Меню", systemImage: "calendar", value: .week) {
                 stack($week) {
-                    WeeklyMenuView { week.append(.recipe($0)) }
+                    WeeklyMenuView(openRecipe: { week.append(.recipe($0)) }, signIn: { storeLogin = true },
+                                   openCart: showCart, dockClearance: keyboardVisible ? 0 : dockHeight, showSaved: showSavedMenus)
                 }
             }
             Tab("Корзина", image: "NavCart", value: .cart) {
@@ -141,12 +152,22 @@ struct RootView: View {
             }
             Tab("Сохранённое", image: "NavSaved", value: .saved) {
                 stack($saved) {
-                    RecipesView(title: "Сохранённые рецепты", recipes: model.favorites,
+                    RecipesView(title: "Сохранённое", recipes: model.favorites,
                                 emptyTitle: "Здесь появятся любимые рецепты",
-                                emptyCopy: "Нажми на сердечко в карточке, чтобы сохранить рецепт.")
+                                emptyCopy: "Сохрани любимый рецепт или готовое меню на неделю.", showsSavedMenus: true)
                 }
             }
         }
+    }
+
+    private func showSavedMenus() {
+        saved.removeAll()
+        selection = .saved
+    }
+
+    private func showCart() {
+        cart.removeAll()
+        selection = .cart
     }
 
     private var dock: some View {
@@ -181,6 +202,7 @@ struct RootView: View {
         .frame(maxWidth: 490)
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Вкладки")
     }
@@ -310,8 +332,16 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .history: HistoryView()
+                    case .weeklyMenu(let id):
+                        if let archived = model.savedWeeklyMenus.first(where: { $0.id == id }) {
+                            WeeklyMenuView(openRecipe: { path.wrappedValue.append(.recipe($0)) },
+                                           signIn: { storeLogin = true }, openCart: showCart,
+                                           dockClearance: keyboardVisible ? 0 : dockHeight, savedMenu: archived)
+                                .navigationTitle("Сохранённое меню")
+                                .navigationBarTitleDisplayMode(.inline)
+                        }
                     case .recipe(let recipe):
-                        RecipeView(recipe: recipe, connectStore: { storeLogin = true },
+                        RecipeView(recipe: recipe, connectStore: { storeLogin = true }, openCart: showCart,
                                    openRecipe: { path.wrappedValue.append(.recipe($0)) })
                     }
                 }
@@ -330,9 +360,27 @@ private struct DockPressStyle: ButtonStyle {
     }
 }
 
+enum HomeInput: Hashable { case prompt, mood, answer }
+enum KeyboardAction: Hashable { case prompt, mood, revise }
+
+extension View {
+    func revealKeyboardAction(_ target: KeyboardAction?, using proxy: ScrollViewProxy) -> some View {
+        onChange(of: target) { _, action in
+            guard let action else { return }
+            withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(action, anchor: .bottom) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+            guard let target else { return }
+            withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(target, anchor: .bottom) }
+        }
+    }
+}
+
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @FocusState private var editing: Bool
+    @FocusState private var focusedField: HomeInput?
+    @State private var promptVisible = false
+    @Environment(\.scenePhase) private var scenePhase
     @Namespace private var modeIndicator
     @ScaledMetric(relativeTo: .subheadline) private var suggestionHeight = 46.0
     @ScaledMetric(relativeTo: .body) private var homeContentHeight = 580.0
@@ -350,6 +398,8 @@ struct HomeView: View {
     @State private var typedExample: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let illustration: String
+    let isCurrent: Bool
+    let dockClearance: CGFloat
     var openRecipe: (Recipe) -> Void
 
     private var input: Binding<String> { mode == .dish ? $dish : $pantry }
@@ -357,7 +407,7 @@ struct HomeView: View {
         mode == .dish ? ["паста с лососем", "грибной суп", "банановые оладьи", "карри с нутом"]
                       : ["яйца, помидоры, сыр", "нут, морковь, рис", "банан, овсянка, молоко"]
     }
-    private var animateExample: Bool { !editing && !cooking && !reduceMotion && input.wrappedValue.isEmpty }
+    private var animateExample: Bool { focusedField == nil && !cooking && !reduceMotion && input.wrappedValue.isEmpty }
     private var placeholder: String {
         "Например, " + (animateExample ? typedExample ?? promptExamples[0] : promptExamples[0])
     }
@@ -367,7 +417,6 @@ struct HomeView: View {
         guard animateExample else { return }
         let examples = promptExamples
         let haptic = UISelectionFeedbackGenerator()
-        haptic.prepare()
         do {
             while !Task.isCancelled {
                 for example in examples {
@@ -376,7 +425,7 @@ struct HomeView: View {
                     for letter in example {
                         try await Task.sleep(for: .milliseconds(65))
                         typedExample?.append(letter)
-                        if UIApplication.shared.applicationState == .active {
+                        if isCurrent && promptVisible && !kitchen && scenePhase == .active {
                             haptic.selectionChanged()
                             haptic.prepare()
                         }
@@ -393,48 +442,51 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { viewport in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    hero
-                    modeSelector
-                    modeHint
-                    composer
-                    VStack(spacing: 8) {
-                        moodActions
-                        if moodOpen {
-                            MoodRecipePanel(working: $moodWorking) { recipe in
-                                withAnimation(modeAnimation) { moodOpen = false }
-                                openRecipe(recipe)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        hero
+                        modeSelector
+                        modeHint
+                        composer
+                        VStack(spacing: 8) {
+                            moodActions
+                            if moodOpen {
+                                MoodRecipePanel(working: $moodWorking, focus: $focusedField) { recipe in
+                                    withAnimation(modeAnimation) { moodOpen = false }
+                                    openRecipe(recipe)
+                                }
+                                .transition(.opacity.combined(with: .offset(y: -6)))
                             }
-                            .transition(.opacity.combined(with: .offset(y: -6)))
+                        }
+                        pantrySuggestions
+                            .opacity(mode == .pantry ? 1 : 0)
+                            .allowsHitTesting(mode == .pantry)
+                            .accessibilityHidden(mode != .pantry)
+                        if !feedback.isEmpty {
+                            Label(feedback, systemImage: "info.circle")
+                                .font(RecipeStyle.font(14, relativeTo: .subheadline)).foregroundStyle(RecipeStyle.muted)
+                        }
+                        if !results.isEmpty {
+                            Section {
+                                ForEach(results) { recipe in
+                                    RecipeTile(recipe: recipe)
+                                }
+                            } header: {
+                                Text("Что можно приготовить")
+                                    .font(RecipeStyle.font(23, relativeTo: .title2, weight: .semibold))
+                                    .foregroundStyle(RecipeStyle.ink)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
                         }
                     }
-                    pantrySuggestions
-                        .opacity(mode == .pantry ? 1 : 0)
-                        .allowsHitTesting(mode == .pantry)
-                        .accessibilityHidden(mode != .pantry)
-                    if !feedback.isEmpty {
-                        Label(feedback, systemImage: "info.circle")
-                            .font(RecipeStyle.font(14, relativeTo: .subheadline)).foregroundStyle(RecipeStyle.muted)
-                    }
-                    if !results.isEmpty {
-                        Section {
-                            ForEach(results) { recipe in
-                                RecipeTile(recipe: recipe)
-                            }
-                        } header: {
-                            Text("Что можно приготовить")
-                                .font(RecipeStyle.font(23, relativeTo: .title2, weight: .semibold))
-                                .foregroundStyle(RecipeStyle.ink)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, max(22, (viewport.size.height - homeContentHeight) / 2))
+                    .padding(.bottom, results.isEmpty ? 22 : max(22, dockClearance + 12))
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, max(22, (viewport.size.height - homeContentHeight) / 2))
-                .padding(.bottom, 22)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
+                .revealKeyboardAction(focusedField.map { $0 == .prompt ? .prompt : .mood }, using: proxy)
             }
         }
         .background(RecipeStyle.paper.ignoresSafeArea())
@@ -449,10 +501,13 @@ struct HomeView: View {
                     }
             }
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Готово") { editing = false }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if focusedField != nil {
+                Button("Готово") { focusedField = nil }
+                    .buttonStyle(.glass)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
     }
@@ -520,6 +575,7 @@ struct HomeView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Как подобрать рецепт")
+        .sensoryFeedback(.selection, trigger: mode)
     }
 
     private func switchMode(to value: RecipeRequest.Kind) {
@@ -554,16 +610,26 @@ struct HomeView: View {
                 .font(RecipeStyle.font(16))
                 .foregroundStyle(RecipeStyle.ink)
                 .lineLimit(3, reservesSpace: true)
-                .focused($editing)
+                .focused($focusedField, equals: .prompt)
                 .accessibilityLabel(mode == .dish ? "Название блюда" : "Продукты дома")
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .modifier(RecipeOutline(border: editing ? RecipeStyle.accentLine : RecipeStyle.purchaseLine, radius: 24))
-                .task(id: animateExample ? mode.rawValue : "paused") { await typeExamples() }
+                .modifier(RecipeOutline(border: focusedField == .prompt ? RecipeStyle.accentLine : RecipeStyle.purchaseLine, radius: 24))
+                .onScrollVisibilityChange(threshold: 0.9) { promptVisible = $0 }
+                .task(id: animateExample && isCurrent && promptVisible && !kitchen && scenePhase == .active
+                      ? mode.rawValue : nil as String?) {
+                    guard isCurrent && promptVisible && !kitchen && scenePhase == .active else {
+                        typedExample = nil
+                        return
+                    }
+                    await typeExamples()
+                }
             ViewThatFits(in: .horizontal) {
                 HStack { vibeButton; Spacer(); generateButton }
                 VStack(alignment: .leading, spacing: 12) { vibeButton; generateButton }
             }
+            .padding(.bottom, 6)
+            .id(KeyboardAction.prompt)
             if vibe {
                 RecipeVibePanel(onClose: toggleVibe, onKitchen: { kitchen = true })
                     .transition(.opacity)
@@ -603,7 +669,7 @@ struct HomeView: View {
 
     private var moodButton: some View {
         Button {
-            editing = false
+            focusedField = nil
             withAnimation(modeAnimation) { moodOpen.toggle() }
         } label: {
             Label("По настроению", systemImage: "sparkles")
@@ -628,7 +694,7 @@ struct HomeView: View {
             feedback = "Готовый рецепт с этими настройками не нашёлся. Можно собрать свой выше."
             return
         }
-        editing = false
+        focusedField = nil
         feedback = ""
         lastSurprise = recipe.id
         moodOpen = false
@@ -662,13 +728,13 @@ struct HomeView: View {
     }
 
     private func toggleVibe() {
-        editing = false
+        focusedField = nil
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { vibe.toggle() }
     }
 
     private var generateButton: some View {
         Button {
-            editing = false
+            focusedField = nil
             Task { await generate() }
         } label: {
             ZStack {

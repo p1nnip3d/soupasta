@@ -17,7 +17,7 @@ const productRules = [
   },
   {
     ingredient: /^(?:(?:курин[а-я]*|свеж[а-я]*|сыр[а-я]*) )*яйц[оа](?: курин[а-я]*)?$/u,
-    queries: ['яйцо куриное', 'яйцо'],
+    queries: ['яйца куриные', 'яйцо куриное', 'яйцо куриное 6', 'яйца 6шт', 'яйцо', 'ձու'],
     match: /^(?:(?:курин[а-я]*|chicken|հավի) )?(?:яйц[оа]|eggs?|ձու|ձվեր)(?= |$)/u,
     exclude: /перепел|quail|լորի|утин|гусин|duck|goose|կաթն|помидор|тома[тд]|tomat|լոլիկ|яичн|меланж|egg powder|egg whites|крошк/u,
     packagedOnly: true,
@@ -31,9 +31,10 @@ const productRules = [
   },
   {
     ingredient: /^(?:зелень|свежая зелень|зелень свежая|смешанная зелень)$/u,
-    queries: ['зелень', 'петрушка', 'укроп', 'кинза', 'лук зеленый'],
-    match: /(?:^| )(?:смешанная зелень|зелень|петрушка|укроп|кинза|лук зеленый|parsley|dill|cilantro|coriander|green onion|greens mix)(?= |$)/u,
-    exclude: /сушен[а-я]*|dried|бок чой|пак чой|bok choy|салат|lettuce|шпинат|spinach|сыр|cheese|чипс|chips|соус|sauce|масло/u,
+    queries: ['смешанная зелень', 'зелень', 'петрушка шт', 'укроп шт', 'кинза', 'лук зеленый', 'կանաչի'],
+    match: /^(?:смешанная зелень|зелень|петрушка|укроп|кинза|лук зеленый|parsley|dill|cilantro|coriander|green onion|greens mix|կանաչի|սամիթ|մաղադանոս|համեմ)(?= |$)/u,
+    exclude: /сушен|dried|семен|seeds?|приправа|пряности|spice|seasoning|(?:^| )(?:морская )?соль|salt|мельниц|бок чой|пак чой|bok choy|салат|lettuce|шпинат|spinach|сыр|cheese|чипс|chips|соус|sauce|масло/u,
+    gramsPerPiece:40,
   },
   {
     ingredient: /^(?:зеленый лук|лук зеленый|лук зеленый свежий)$/u,
@@ -43,15 +44,17 @@ const productRules = [
   },
   {
     ingredient: /^(?:лук|лук репчатый|репчатый лук|лук белый|белый лук)$/u,
-    queries: ['лук репчатый', 'лук армянский', 'лук красный', 'onion'],
-    match: /^(?:лук(?: армянск[а-я]*| красн[а-я]*| бел[а-я]*| репчат[а-я]*)?|onions?)(?= |$)/u,
-    exclude: /лук зелен|green onion|чипс|chips|кольц[а-я]*|rings?|маринован|pickled|сушен|dried|приправа|seasoning/u,
+    queries: ['лук репчатый', 'лук армянский', 'лук', 'սոխ', 'onion'],
+    match: /^(?:(?:репчат[а-я]*|очищенн[а-я]*)? ?лук|(?:bulb |yellow |white |red )?onions?|սոխ)(?= |$)/u,
+    gramsPerPiece: 110,
+    exclude: /порей|порея|leek|պրաս|лук зелен|green onion|scallion|shallot|шалот|чипс|chips|кольц[а-я]*|rings?|маринован|pickled|сушен|dried|приправа|seasoning/u,
   },
   {
     ingredient: /^(?:помидор[а-я]*|свежие помидор[а-я]*|томат[а-я]*|свежие томат[а-я]*)$/u,
-    queries: ['помидоры', 'помидор', 'томаты'],
-    match: /^(?:помидор[а-я]*|томат[а-я]*|tomatoes?)(?= |$)/u,
-    exclude: /паст[а-я]*|paste|чипс|chips|сок|juice|соус|sauce|кетчуп|ketchup|вялен|сушен|dried|маринован|pickled|консерв|canned/u,
+    queries: ['помидоры кг', 'помидоры 500г', 'помидоры шт', 'помидоры', 'томаты', 'լոլիկ', 'tomato'],
+    match: /^(?:помидор[а-я]*|томат[а-я]*|tomatoes?|լոլիկ(?:ներ)?)(?= |$)/u,
+    exclude: /паст[а-я]*|paste|чипс|chips|сок|juice|соус|sauce|кетчуп|ketchup|вялен|сушен|dried|маринован|(?:^| )(?:мар|суш|ж б|конс)(?= |$)|солен|pickled|консерв|canned|в соб(?:ственном)? сок|протерт|пассата|passata/u,
+    gramsPerPiece:120,
   },
   {
     ingredient: /^(?:свеж[а-я]* )?(?:огурец|огурцы|огурца)(?: свеж[а-я]*)?$/u,
@@ -63,24 +66,28 @@ const productRules = [
   {
     ingredient: /^(?:картофель|картошка)$/u,
     queries: ['картофель', 'картофель армянский', 'картофель красный'],
+    gramsPerPiece:150,
     match: /^(?:картофел[а-я]*|potatoes?)(?= |$)/u,
     exclude: /сладк|sweet potato|батат|фри|fries|чипс|chips|пюре|puree|жарен|grilled|заморожен|frozen|крахмал|starch/u,
   },
   {
     ingredient: /^(?:морковь|морковка)$/u,
     queries: ['морковь'],
+    gramsPerPiece:75,
     match: /^(?:морков[а-я]*|carrots?)(?= |$)/u,
     exclude: /сок|juice|свежевыжат|cake|торт|пюре|puree|детск[а-я]* питани/u,
   },
   {
     ingredient: /^(?:чеснок|зубчик чеснока)$/u,
-    queries: ['чеснок', 'чеснок свежий'],
+    queries: ['чеснок', 'чеснок кг', 'սխտոր'],
+    gramsPerPiece: 55,
     match: /^(?:чеснок|garlic)(?= |$)/u,
     exclude: /гранулир|порош|сушен|dried|powder|маринован|pickled|горчиц|соус|sauce|чипс|chips/u,
   },
   {
     ingredient: /^(?:сладкий перец|перец сладкий|болгарский перец|перец болгарский)$/u,
     queries: ['перец сладкий', 'перец болгарский'],
+    gramsPerPiece:150,
     match: /^(?:перец сладк[а-я]*|сладк[а-я]* перец|перец болгарск[а-я]*|болгарск[а-я]* перец|sweet pepper|bell pepper)(?= |$)/u,
     exclude: /черн|black|молот|ground|остр|чили|chili|паприк|paprika|чипс|chips|соус|sauce|паста|paste/u,
   },
@@ -114,6 +121,28 @@ const productRules = [
     match: /^(?:свинин[а-я]*|свин[а-я]* мясо|мясо свин[а-я]*|филе свин[а-я]*|pork)(?= |$)/u,
     exclude: /тушен|stew|копчен|smoked|колбас|sausage|суп|soup|лапша|noodles?|чипс|chips|джерк|jerky|палочк|sticks|консерв|canned/u,
   },
+  ...[
+    [/^овсян[а-я]* (?:хлопья|крупа)$/u, ['овсяные хлопья','овсянка','oat flakes'],
+      /^(?:овсян[а-я]* (?:хлопья|крупа)|хлопья овсян[а-я]*|(?:rolled )?oats|oat flakes|վարսակ)(?= |$)/u, /мука|печен|молоко|flour|cookies|milk/u],
+    [/^(?:(?:красная|зеленая) )?чечевица(?: красная| зеленая)?$/u, ['чечевица красная','чечевица','lentils','ոսպ'],
+      /^(?:(?:красная|зеленая) чечевица|чечевица|(?:red |green )?lentils|ոսպ)(?= |$)/u, /суп|soup|консерв|canned|мука|flour/u],
+    [/^(?:нут(?: консерв[а-я]*)?)$/u, ['нут консервированный','нут конс','нут','chickpeas canned'],
+      /^(?:нут|турецкий горох|(?:canned )?chickpeas|սիսեռ)(?= |$)/u, /мука|хумус|hummus|flour/u],
+    [/^(?:говядина без кости)$/u, ['говядина без кости','мясо без кости','филе говяжье','boneless beef'],
+      /^(?=.*(?:говя|beef))(?=.*(?:без кости|б к|boneless|филе|fillet|вырезка|tenderloin))/u, /консерв|копч|котлет|марин|canned|smoked|sausage/u],
+    [/^(?:креветки(?: очищенн[а-я]*| замороженн[а-я]*)*)$/u, ['креветки очищенные','креветки чищ','креветки','shrimp peeled'],
+      /^(?:креветк[а-я]*|(?:frozen |peeled )?shrimp|prawns)(?= |$)/u, /сушен|чипс|паниров|снек|консерв|dried|breaded/u],
+    [/^(?:капуста(?: белокочанная)?|белокочанная капуста)$/u, ['капуста белокочанная','капуста','cabbage','կաղամբ'],
+      /^(?:(?:белокочанная )?капуста|(?:white )?cabbage|կաղամբ)(?= |$)/u, /пекин|морск|квашен|цветн|броккол|краснокочан|брюссель|салат|pickled|seaweed|red cabbage|cauliflower/u],
+    [/^яблок[оаи]$/u, ['яблоко кг','яблоко','apple','խնձոր'],
+      /^(?:яблок[оаи]|apples?|խնձոր)(?= |$)/u, /сушен|пюре|сок|в карамели|dried|juice|puree/u],
+    [/^творог(?: натуральный)?$/u, ['творог','curd','կաթնաշոռ'],
+      /^(?:творог|curd|cottage cheese|կաթնաշոռ)(?= |$)/u, /творожн[а-я]* масс|сгущ|изюм|клубник|ванил|yogh?urt|strawberr|raisins|ванилин/u],
+    [/^(?:цельнозерновой хлеб|хлеб цельнозерновой)$/u, ['хлеб цельнозерновой','цельнозерновой','whole grain bread'],
+      /^(?=.*(?:хлеб|bread))(?=.*(?:цельнозернов|whole grain|wholemeal|whole wheat))/u, /хлебц|crackers|сухар/u],
+    [/^(?:(?:черный|молотый) )*перец(?: черный| молотый)*$/u, ['перец черный молотый','перец черный','black pepper'],
+      /^(?=.*(?:перец|pepper))(?=.*(?:черный|black))/u, /горош|peppercorns|смесь|mix/u],
+  ].map(([ingredient,queries,match,exclude]) => ({ingredient,queries,match,exclude})),
   {
     ingredient: /^(?:рис|белый рис|рис белый|круглозерный рис|рис круглозерный|длиннозерный рис|рис длиннозерный)$/u,
     queries: ['рис', 'рис круглозерный', 'рис длиннозерный'],
@@ -134,9 +163,10 @@ const productRules = [
   },
   {
     ingredient: /^(?:лимон|лимоны|свежий лимон)$/u,
-    queries: ['лимон'],
-    match: /^(?:лимон[а-я]*|lemons?)(?= |$)/u,
-    exclude: /лимонад|lemonade|вода|water|напит|drink|сок|juice|ароматиз|flavou?r|чай|tea|конфет|candy/u,
+    queries: ['лимон кг', 'лимон', 'կիտրոն', 'lemon'],
+    gramsPerPiece: 90,
+    match: /^(?:лимон(?:ы|а)?|lemons?|կիտրոն(?:ներ)?)(?= |$)/u,
+    exclude: /лайм|lime|лимонад|lemonade|вода|water|напит|drink|сок|juice|ароматиз|flavou?r|чай|tea|конфет|candy/u,
   },
   {
     ingredient: /^(?:мед|мед натуральный|натуральный мед)$/u,
@@ -164,7 +194,8 @@ const productRules = [
   },
   {
     ingredient: /^(?:коровье )?молоко(?: коровье)?$/u,
-    queries: ['молоко'],
+    queries: ['молоко 200мл', 'молоко 200', 'молоко', 'կաթ'],
+    liquidDairy:true,
     match: /^(?:(?:коровье|пастеризованн[а-я]*|ультрапастеризованн[а-я]*) )?(?:молоко|milk|կաթ)(?= |$)/u,
     exclude: /сгущ|порош|сух[а-я]* молоко|козь|растительн|кокос|овсян|миндал|соев|рисов|фундуч|condensed|powder|goat|coconut|oat|almond|soya?|rice|flavou?r/u,
   },
@@ -198,10 +229,19 @@ const productRules = [
     checkSkin: true,
   },
   {
+    ingredient: /^(?:свеж[а-я]* )?укроп(?: свеж[а-я]*)?$/u,
+    queries: ['укроп шт', 'укроп', 'dill', 'սամիթ'],
+    match: /^(?:укроп|dill|սամիթ)(?= |$)/u,
+    exclude: /сушен|dried|семен|seeds?|соус|sauce/u,
+    gramsPerPiece: 40,
+  },
+  {
     ingredient: /^сливки(?: для (?:соуса|готовки))?$/u,
-    queries: ['сливки'],
-    match: /^(?:сливки|cream|սերուցք)(?= |$)/u,
-    exclude: /взбит|аэрозоль|морожен|кокос|растительн|сух[а-я]* сливки|сливки сух[а-я]*|whipped|spray|powder|ice cream|coconut/u,
+    queries: ['сливки', 'cream', 'սերուցք'],
+    cookingCream:true,
+    match: /^(?:сливки|(?:sauce |cooking )?cream|սերուցք)(?= |$)/u,
+    liquidDairy: true,
+    exclude: /взбиты?|(?:^| )взб(?= |$)|аэрозоль|морожен|кокос|растительн|крем сыр|cream cheese|sour cream|сметан|dessert|сух[а-я]* сливки|сливки сух[а-я]*|whipped|spray|powder|ice cream|coconut/u,
   },
   {
     ingredient: /^(?:пшеничная мука|мука(?: пшеничная)?)$/u,
@@ -243,10 +283,11 @@ const unrelatedProductTypes = [
   /(?:^| )(?:сок[ауи]?|нектар[а-я]*|сироп[а-я]*|juice|nectar|syrup)(?= |$)/u,
   /(?:^| )(?:пюре|puree|детск[а-я]* питани[а-я]*|baby food)(?= |$)/u,
   /(?:^| )(?:корм[а-я]*|pet food|cat food|dog food)(?= |$)/u,
+  /лимонов[а-я]*(?:жим|давил)|соковыжим|(?:citrus|lemon) (?:juicer|squeezer|press)|губчат[а-я]* патрон|(?:стрел[а-я]*|патрон[а-я]*) для лука|foam (?:dart|bullet)|(?:^| )(?:archery|crossbow|арбалет)(?= |$)/u,
   /(?:посудомоечн|стиральн|моющ[а-я]* средств|косметич|для ванн|шампун|зубн[а-я]* паста|toothpaste|detergent)/u,
   /(?:^| )(?:свеч[а-я]*|декор[а-я]*|игрушк[а-я]*|муляж[а-я]*|сувенир[а-я]*|candle|candles|toy|toys|decoration)(?= |$)/u,
   /(?:^| )\d+\s*(?:см|мм|cm|mm)(?= |$)/u,
-  /(?:^| )(?:копчен[а-я]*|подкопчен[а-я]*|smoked)(?= |$)/u,
+  /(?:^| )(?:копчен[а-я]*|подкопч[а-я]*|smoked)(?= |$)/u,
   /(?:^| )(?:рассол[а-я]*|маринован[а-я]*|маринад[а-я]*|brine|pickled|marinated)(?= |$)/u,
 ];
 const flavorDescription = /со вкусом|со вкус[а-я]* |ароматизатор|flavou?red/u;
@@ -288,18 +329,25 @@ function fishPurchaseRule(name) {
   const sliced = /нарез|(?:^| )нар(?= |$)|sliced|կտրատ/u;
   const fillet = /филе|fillet|ֆիլե/u;
   const whole = /целиком|цел[аы][яй]|тушк|whole|ամբողջ/u;
-  const sideProducts = /икра|roe|голов[аы]|хребет|fish stock|салат|снек|рыбий жир|котлет|сушен|копчен|вялен|консерв/u;
+  const sideProducts = /икра|roe|голов[аы]|хребет|fish stock|салат|снек|рыбий жир|котлет|сушен|копч|(?:^| )[хг] к(?= |$)|smoked|вялен/u;
+  const canned = /консерв|(?:^| )конс(?= |$)|canned|պահածո/u;
+  const names = query === 'лосось' ? ['лосось', 'семга', 'salmon', 'սաղմոն'] : [query];
+  if (canned.test(name)) return {
+    queries: names.flatMap(label => [label+' консервированный',label+' консервы']),
+    match:new RegExp('(?=.*(?:'+match.source+'))(?=.*(?:'+canned.source+'|в собственном соку|in brine))','u'),
+    exclude:sideProducts,
+  };
   if (whole.test(name)) return {
     queries:[query + ' целая', query + ' тушка', query],
     match: new RegExp('(?=.*(?:' + match.source + '))(?=.*(?:' + whole.source + '))', 'u'),
-    exclude: new RegExp([salted, sliced, fillet, sideProducts, /стейк|steak/u].map(pattern => pattern.source).join('|'), 'u'),
+    exclude: new RegExp([salted, sliced, fillet, sideProducts, canned, /стейк|steak/u].map(pattern => pattern.source).join('|'), 'u'),
   };
   if (salted.test(name) || sliced.test(name) || fillet.test(name)) {
     const required = [match, ...(salted.test(name) ? [salted] : []),
       ...(sliced.test(name) ? [sliced] : fillet.test(name) ? [fillet] : [])];
     const form = [salted.test(name) ? 'слабосоленый' : '', sliced.test(name) ? 'нарезка' : fillet.test(name) ? 'филе' : ''].filter(Boolean).join(' ');
-    return {queries:[query + ' ' + form, query], match:new RegExp(required.map(pattern => '(?=.*(?:' + pattern.source + '))').join(''), 'u'),
-      exclude:new RegExp([sideProducts, ...(salted.test(name) ? [] : [salted, /маринован|marinated/u])].map(pattern => pattern.source).join('|'), 'u'),
+    return {queries:[...names.flatMap(label => [form + ' ' + label, label + ' ' + form]),...names], match:new RegExp(required.map(pattern => '(?=.*(?:' + pattern.source + '))').join(''), 'u'),
+      exclude:new RegExp([sideProducts, canned, ...(salted.test(name) ? [] : [salted, /маринован|marinated/u])].map(pattern => pattern.source).join('|'), 'u'),
       checkSkin:fillet.test(name)};
   }
   return null;
@@ -343,8 +391,8 @@ function preparedFoodRule(name) {
 }
 function storeSearchCriteria(item, recipeTitle = '') {
   const name = catalogText(item.name);
-  const withoutPercent = catalogText(item.name.replace(/\d+(?:[,.]\d+)?\s*%/gu, ''));
-  const baseName = withoutPercent.split(' ').filter(word => !preparationWords.test(word)).join(' ') || name;
+  const withoutPercent = catalogText(item.name.replace(/\([^)]*\)/gu, ' ').replace(/\d+(?:[,.]\d+)?\s*%/gu, ''));
+  const baseName = withoutPercent.split(' ').filter(word => !preparationWords.test(word) && !neutralCatalogWords.test(word)).join(' ') || name;
   const recipeName = catalogText(recipeTitle);
   const isChanRamenDish = /(?:^| )(?:чан рамен|chan ramyon|չան ռամյոն)(?: |$)/u.test(recipeName);
   const isRamenIngredient = /(?:^| )(?:лапша|рамен|ramen|ռամեն|noodles?)(?: |$)/u.test(baseName);
@@ -353,14 +401,21 @@ function storeSearchCriteria(item, recipeTitle = '') {
     match: /(?:^| )(?:чан рамен|chan ramyon|չան ռամյոն)(?= |$)/u,
     exclude: /(?!)/u,
   } : null;
-  const rule = chanRamenRule || fishPurchaseRule(withoutPercent) || productRules.find(rule => rule.ingredient.test(baseName)) || preparedFoodRule(baseName);
+  let rule = chanRamenRule || fishPurchaseRule(withoutPercent) || productRules.find(rule => rule.ingredient.test(baseName) || rule.ingredient.test(withoutPercent)) || preparedFoodRule(baseName);
+  if (rule && /(?:^| )нут(?: |$)/u.test(baseName)) {
+    const canned = /консерв|(?:^| )конс(?= |$)|canned|պահածո|банке|in brine/u;
+    rule = /консерв/u.test(baseName) ? {...rule,qualifier:canned} : {...rule,exclude:new RegExp(rule.exclude.source+'|'+canned.source,'u')};
+  }
+  if (rule && /кревет/u.test(baseName) && /очищенн/u.test(withoutPercent)) {
+    rule = {...rule,qualifier:/очищ|чищен|без панцир|peeled/u};
+  }
   const words = baseName.split(' ').filter(word => /\p{L}{2}/u.test(word) && !/^(?:и|или|для|со|из|с|в|на|по)$/u.test(word) && !neutralCatalogWords.test(word));
-  const fat = /\d+(?:[,.]\d+)?\s*%/u.exec(item.name)?.[0].replace(/\s/g, '').replace(',', '.');
+  const fat = fatLabels(item.name)[0];
   const excluded = unrelatedProductTypes.filter(pattern => !pattern.test(name));
   if (!rule?.allowFlavor && !flavorDescription.test(name)) excluded.push(flavorDescription);
   return {
     rule, fat, excluded, terms: chanRamenRule ? ['чан', 'рамен'] : words.map(catalogWordStem),
-    queries: rule?.queries ?? [fat || /(?:^| )(?:без|со|в|или)(?: |$)/u.test(baseName) ? item.name : baseName],
+    queries: rule?.cookingCream && fat ? ['сливки '+fat+'%', 'сливки '+fat, 'cream '+fat, 'սերուցք '+fat, ...rule.queries] : rule?.queries ?? [fat || /(?:^| )(?:без|со|в|или)(?: |$)/u.test(baseName) ? item.name : baseName],
   };
 }
 function storeSearchAlternatives(item, recipeTitle) {
@@ -369,6 +424,9 @@ function storeSearchAlternatives(item, recipeTitle) {
     .map(name => storeSearchCriteria({...item, name}, recipeTitle));
 }
 function storeProductHint(item, products) {
+  if (products.some(product => product.substitute)) {
+    return 'Замена для соуса или супа: сливки близкой жирности. Сливки 20% по этому адресу не нашлись.';
+  }
   const {rule} = storeSearchCriteria(item);
   if (rule?.checkSkin && catalogText(item.name).includes('без кожи')
     && products.some(product => !productCatalogNames(product).some(name => /без кожи|skinless|skin off/u.test(catalogText(name))))) {
@@ -399,15 +457,17 @@ function matchesProductIdentity(title, terms) {
   }
   return !required.size;
 }
-function matchesStoreIngredient(product, {rule, fat, excluded, terms}) {
+function fatLabels(title) {
+  return Array.from(title.normalize('NFKC').matchAll(/(\d+(?:[,.]\d+)?)\s*%/gu), match => Number(match[1].replace(',', '.')));
+}
+function matchesStoreIngredient(product, {rule, fat, excluded, terms, similarFat}) {
   if (rule?.packagedOnly && product.isKilogram) return false;
   const rawNames = productCatalogNames(product);
   const names = rawNames.map(catalogText);
   const combined = names.join(' ');
   if (excluded.some(pattern => pattern.test(combined)) || rule?.exclude.test(combined)) return false;
   if (rule?.qualifier && !names.some(name => rule.qualifier.test(name))) return false;
-  if (fat && !rawNames.some(name => (name.match(/\d+(?:[,.]\d+)?\s*%/gu) || [])
-    .some(value => value.replace(/\s/g, '').replace(',', '.') === fat))) return false;
+  if (fat && !rawNames.flatMap(fatLabels).some(value => similarFat ? value !== fat && value >= 18 && value <= 23 : value === fat)) return false;
   // Use the same title that the shopper will see for the positive match.
   // A different translation may still expose a conflicting product type above.
   const title = rawNames[0];
@@ -438,7 +498,9 @@ function storeMeasure(unit, amount) {
   if (/^(?:г|гр|g|գ|գր|грамм[а-я]*)$/u.test(name)) return {type:'weight', amount};
   if (/^(?:л|l|լ|литр[а-я]*)$/u.test(name)) return {type:'volume', amount:amount * 1000};
   if (/^(?:мл|ml|մլ|миллилитр[а-я]*)$/u.test(name)) return {type:'volume', amount};
-  if (/^(?:шт|штук[а-я]*|pcs?|pieces?|eggs?|հատ)$/u.test(name)) return {type:'count', amount};
+  if (name === 'ст л' || name === 'ч л') return {type:'spoon', amount:amount * (name === 'ст л' ? 15 : 5)};
+  if (/^(?:зубч|зубчик[а-я]*)$/u.test(name)) return {type:'weight', amount:amount * 4};
+  if (/^(?:шт|штук[а-я]*|pcs?|pieces?|eggs?|հատ|հտ|пуч[а-я]*|bunch(?:es)?)$/u.test(name)) return {type:'count', amount};
   return null;
 }
 function storePackSize(product, type) {
@@ -453,24 +515,35 @@ function storePackSize(product, type) {
   }
   return null;
 }
-function storePurchaseFor(product, wanted, gramsPerPiece) {
+function storePurchaseFor(product, wanted, rule) {
+  const gramsPerPiece = rule?.gramsPerPiece;
+  if (wanted?.type === 'spoon') {
+    const powder = productCatalogNames(product).some(name => /(?:^| )(?:перец|соль|сахар)(?= |$)|black pepper|salt|sugar/u.test(catalogText(name)));
+    const multiplier = productCatalogNames(product).some(name => /перец|pepper/u.test(catalogText(name))) ? 0.46 : 1;
+    wanted = {type:powder ? 'weight' : 'volume',amount:wanted.amount*multiplier};
+  }
   if (!wanted) return {quantity:storeMinimum(product), known:true};
   const estimatedWeight = wanted.type === 'count' && gramsPerPiece ? wanted.amount * gramsPerPiece : null;
   if (product.isKilogram) {
-    const weight = wanted.type === 'weight' ? wanted.amount : estimatedWeight;
+    const weight = wanted.type === 'weight' || (wanted.type === 'volume' && rule?.liquidDairy) ? wanted.amount : estimatedWeight;
     return {
       quantity:weight === null ? storeMinimum(product) : roundPurchaseQuantity(product, weight),
       known:weight !== null,
       estimatedFromPieces:estimatedWeight !== null,
     };
   }
-  const packSize = wanted.type === 'pack' ? null : storePackSize(product, wanted.type);
+  const alternate = rule?.liquidDairy && ({volume:'weight', weight:'volume'})[wanted.type];
+  const packSize = wanted.type === 'pack' ? null : storePackSize(product, wanted.type) || (alternate && storePackSize(product, alternate)) || null;
   const packWeight = !packSize && estimatedWeight !== null ? storePackSize(product, 'weight') : null;
-  const requiredPacks = wanted.type === 'pack' ? wanted.amount
-    : packSize ? wanted.amount / packSize : packWeight ? estimatedWeight / packWeight : 1;
+  const singleSize = wanted.type === 'weight' && productCatalogNames(product).some(name =>
+    /(?:^| )(?:pc|шт|հատ|հտ|пучок|bunch)$/u.test(catalogText(name))) ? gramsPerPiece : null;
+  const ratio = wanted.type === 'pack' ? wanted.amount
+    : packSize ? wanted.amount / packSize : packWeight ? estimatedWeight / packWeight
+    : singleSize ? wanted.amount / singleSize : wanted.type === 'count' && wanted.amount <= 1 ? wanted.amount : null;
+  const requiredPacks = ratio ?? 1;
   return {
     quantity:roundPurchaseQuantity(product, requiredPacks),
-    known:packSize !== null || packWeight !== null || wanted.type === 'pack' || (wanted.type === 'count' && wanted.amount <= 1),
+    known:ratio !== null,
     estimatedFromPieces:packWeight !== null,
   };
 }
@@ -485,8 +558,10 @@ function rankStoreProductsForIngredient(alternatives, products, wanted, allergie
       if (matchingAllergy(allergies, [...productCatalogNames(product), product.name])) return [];
       const criteria = alternatives.find(option => matchesStoreIngredient(product, option));
       if (!criteria) return [];
-      const purchase = storePurchaseFor(product, wanted, criteria.rule?.gramsPerPiece);
-      return [{...product, purchaseQuantity:purchase.quantity, knownQuantity:purchase.known, estimatedFromPieces:purchase.estimatedFromPieces}];
+      const purchase = storePurchaseFor(product, wanted, criteria.rule);
+      const purchaseCost = purchase.known ? storePurchaseCost(product, purchase.quantity) : null;
+      return [{...product, purchaseQuantity:purchase.quantity, knownQuantity:purchase.known,
+        estimatedFromPieces:purchase.estimatedFromPieces, purchaseCost, substitute:criteria.similarFat === true}];
     })
     .sort((a, b) => Number(b.knownQuantity) - Number(a.knownQuantity)
       || storePurchaseCost(a, a.purchaseQuantity) - storePurchaseCost(b, b.purchaseQuantity));
@@ -497,19 +572,27 @@ function prepareStoreLookup(item, recipeTitle, scale, allergies) {
   const blocked = Boolean(matchingAllergy(allergies, [item.name]));
   const queries = blocked ? [] : [...new Set(alternatives.flatMap(option => option.queries))];
   const wanted = storeMeasure(item.unit, item.amount * scale);
+  const sauce = /паста|спагетти|пенне|фузилли|соус|суп|рагу/u.test(catalogText(recipeTitle));
+  const similar = sauce && alternatives.length === 1 && alternatives[0].rule?.cookingCream && alternatives[0].fat === 20
+    ? [{...alternatives[0], similarFat:true}] : [];
+  const rank = (options, products, isAvailable) =>
+    rankStoreProductsForIngredient(options, products, wanted, allergies).filter(product => {
+      const available = product.isKilogram ? product.stockDetails?.availableWeight : product.stockDetails?.availableCount;
+      return product.isMissing !== true && (available == null || Number(available) >= product.purchaseQuantity)
+        && isAvailable(product);
+    });
   return {
     queries,
+    pageLimit:alternatives.some(option => option.fat || option.rule?.liquidDairy) ? 5 : 3,
     hint: blocked ? 'В ингредиенте есть совпадение с аллергией в настройках.' : '',
     rank(products, isAvailable = () => true) {
-      if (blocked) return [];
-      return rankStoreProductsForIngredient(alternatives, products, wanted, allergies).filter(product => {
-        const available = product.isKilogram ? product.stockDetails?.availableWeight : product.stockDetails?.availableCount;
-        return product.isMissing !== true && (available == null || Number(available) >= product.purchaseQuantity)
-          && isAvailable(product);
-      });
+      return blocked ? [] : rank(alternatives, products, isAvailable);
     },
-    enough(matches) {
-      return alternatives.length === 1 && matches.filter(product => product.knownQuantity).length >= 3;
+    substitutes(products, isAvailable = () => true) {
+      return blocked ? [] : rank(similar, products, product => {
+        const quantity = product.isKilogram ? product.stockDetails?.availableWeight : product.stockDetails?.availableCount;
+        return quantity != null && isAvailable(product);
+      });
     },
   };
 }
@@ -517,11 +600,11 @@ function prepareStoreLookup(item, recipeTitle, scale, allergies) {
 async function findProductOptions(item, recipeTitle, scale, allergies, search, signal, isAvailable = () => true) {
   const lookup = prepareStoreLookup(item, recipeTitle, scale, allergies);
   const candidates = new Map();
-  let matches = [];
   let searchError;
+  let scannedAll = true;
   const searchedQueries = [];
   for (const query of lookup.queries) {
-    for (let page = 1; page <= 2 && !signal.aborted; page += 1) {
+    for (let page = 1; page <= lookup.pageLimit && !signal.aborted; page += 1) {
       try {
         const result = await search(query, page);
         if (!Array.isArray(result?.products)) throw new Error('Каталог вернул некорректный список товаров.');
@@ -530,14 +613,17 @@ async function findProductOptions(item, recipeTitle, scale, allergies, search, s
           if (product?.id != null) candidates.set(String(product.id), product);
         }
         if (!(Number(result.pageCount) > page)) break;
+        if (page === lookup.pageLimit) scannedAll = false;
       } catch (error) {
         searchError = error.message;
         break;
       }
     }
-    matches = lookup.rank([...candidates.values()], isAvailable);
-    if (signal.aborted || lookup.enough(matches)) break;
+    if (signal.aborted) break;
   }
+  const found = [...candidates.values()];
+  let matches = lookup.rank(found, isAvailable);
+  if (!matches.length && scannedAll && !searchError && !signal.aborted) matches = lookup.substitutes(found, isAvailable);
   return [storeIngredientKey(item), matches.slice(0, 3), {
     queries:searchedQueries,
     catalogCount:candidates.size,

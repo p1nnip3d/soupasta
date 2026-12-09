@@ -25,6 +25,7 @@ const staticFiles = new Map([
   ['/assets/soupasta-pelmeni.png', 'image/png'],
   ['/assets/soupasta-vareniki.png', 'image/png'],
   ['/assets/soupasta-porridge.png', 'image/png'],
+  ['/assets/soupasta-plate.png', 'image/png'],
   ['/assets/soupasta-dishes.png', 'image/png'],
   ['/assets/soupasta-ingredients.png', 'image/png'],
   ['/SouPasta-header.svg', 'image/svg+xml'],

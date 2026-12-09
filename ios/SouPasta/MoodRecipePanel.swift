@@ -4,19 +4,20 @@ import SwiftUI
 struct MoodRecipePanel: View {
     @Environment(AppModel.self) private var model
     @Binding var working: Bool
+    let focus: FocusState<HomeInput?>.Binding
     let openRecipe: (Recipe) -> Void
     @State private var description = ""
     @State private var answer = ""
     @State private var question = ""
     @State private var skipping = false
     @State private var error = ""
-    @FocusState private var answerFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Чего тебе сейчас хочется?")
                 .font(RecipeStyle.font(16, relativeTo: .headline, weight: .semibold))
             TextField("Хочется чего-то тёплого и простого после долгого дня", text: $description, axis: .vertical)
+                .focused(focus, equals: .mood)
                 .lineLimit(3, reservesSpace: true)
                 .padding(10)
                 .modifier(RecipeOutline())
@@ -26,7 +27,7 @@ struct MoodRecipePanel: View {
             if !question.isEmpty {
                 Text(question).accessibilityAddTraits(.isHeader)
                 TextField("Напиши короткий ответ", text: $answer)
-                    .focused($answerFocused)
+                    .focused(focus, equals: .answer)
                     .padding(10)
                     .modifier(RecipeOutline())
                     .disabled(working)
@@ -39,6 +40,8 @@ struct MoodRecipePanel: View {
                 HStack { actions }
                 VStack(alignment: .leading, spacing: 8) { actions }
             }
+            .padding(.bottom, 6)
+            .id(KeyboardAction.mood)
         }
         .font(RecipeStyle.font(14, relativeTo: .subheadline))
         .foregroundStyle(RecipeStyle.ink)
@@ -86,10 +89,10 @@ struct MoodRecipePanel: View {
         working = true
         error = ""
         defer { working = false }
-        answerFocused = false
+        focus.wrappedValue = nil
         if question.isEmpty, let followup = await clarify(description.trimmed) {
             question = followup
-            answerFocused = true
+            focus.wrappedValue = .answer
             return
         }
         do {

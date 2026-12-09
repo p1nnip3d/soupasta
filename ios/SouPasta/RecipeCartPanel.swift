@@ -33,24 +33,48 @@ struct RecipeCartPanel: View {
     }
 
     @Environment(AppModel.self) private var model
-    let recipe: Recipe
+    let source: CartRecipe
+    let items: [Ingredient]
     let servings: Int
+    let scale: Double
     let pantry: [String]
+    let weekShopping: Bool
     let signIn: () -> Void
-    let openRecipe: (Recipe) -> Void
-    let reportCost: (RecipeCostEstimate) -> Void
+    let openCart: () -> Void
+    let reportCost: ((RecipeCostEstimate) -> Void)?
+
+    init(recipe: Recipe, servings: Int, pantry: [String], signIn: @escaping () -> Void,
+         openCart: @escaping () -> Void, reportCost: @escaping (RecipeCostEstimate) -> Void) {
+        source = CartRecipe(recipe)
+        items = recipe.ingredients
+        self.servings = servings
+        scale = Double(servings) / Double(max(1, recipe.servings))
+        self.pantry = pantry
+        weekShopping = false
+        self.signIn = signIn
+        self.openCart = openCart
+        self.reportCost = reportCost
+    }
+
+    init(shoppingDay: WeeklyPlan.PurchaseDay, title: String, signIn: @escaping () -> Void, openCart: @escaping () -> Void) {
+        source = CartRecipe(id: "week-shopping-\(shoppingDay.day)", title: title)
+        items = shoppingDay.items.map { Ingredient(name: $0.name, amount: $0.requiredAmount, unit: $0.unit, key: $0.id) }
+        servings = 1
+        scale = 1
+        pantry = []
+        weekShopping = true
+        self.signIn = signIn
+        self.openCart = openCart
+        reportCost = nil
+    }
 
     @State private var catalogContext: CatalogContext?
     @State private var lookups: [Int: Lookup] = [:]
-    @State private var selected: [Int: Int] = [:]
     @State private var amounts: [ProductKey: Int] = [:]
     @State private var retry = 0
     @State private var saving = false
     @State private var message = ""
     @State private var failedToAdd = false
-    @State private var showsCart = false
-    @State private var loadingCart = false
-    @State private var cartError = ""
 
     private var context: CatalogContext {
         CatalogContext(address: model.storeConnected ? model.addressID : nil,
@@ -60,40 +84,53 @@ struct RecipeCartPanel: View {
     private var shoppingItems: [Ingredient] {
         let atHome = Set(pantry.map(normalizedName))
         var positions: [String: Int] = [:]
-        var items: [Ingredient] = []
-        for item in recipe.ingredients {
+        var grouped: [Ingredient] = []
+        for item in items {
             let name = normalizedName(item.name)
             if atHome.contains(name) { continue }
             let key = name + "|" + normalizedName(item.unit)
             if let index = positions[key] {
-                let previous = items[index]
-                items[index] = Ingredient(name: previous.name, amount: previous.amount + item.amount,
+                let previous = grouped[index]
+                grouped[index] = Ingredient(name: previous.name, amount: previous.amount + item.amount,
                                           unit: previous.unit, key: previous.key)
             } else {
-                positions[key] = items.count
-                items.append(item)
+                positions[key] = grouped.count
+                grouped.append(item)
             }
         }
-        return items
+        return grouped
     }
 
-    private var costEstimate: RecipeCostEstimate {
+    private var costEstimate: RecipeCostEstimate? {
+        guard reportCost != nil else { return nil }
         let items = shoppingItems
         guard !items.isEmpty else { return .init(amount: 0, note: "Все продукты уже есть.") }
-        guard model.storeConnected else { return .init(note: "Подключи Yerevan City, чтобы увидеть цены.") }
-        guard context.address != nil else { return .init(note: "Выбери адрес доставки, чтобы увидеть цены.") }
+        guard model.storeConnected else { return .init(note: "Подключи Yerevan City, чтобы проверить наличие и цены.") }
+        guard context.address != nil else { return .init(note: "Выбери адрес доставки.") }
         guard catalogContext == context, lookups.count == items.count else {
-            return .init(note: "Проверяю цены по выбранному адресу…")
+            return .init(note: "Проверяем цены на все ингредиенты…")
         }
-        let prices = items.indices.compactMap { index in
-            lookups[index]?.products.filter(\.knownQuantity)
-                .map { $0.cost($0.quantity) }.filter { $0.isFinite && $0 > 0 }.min()
+        let products = items.indices.map { lookups[$0]?.products ?? [] }
+        guard let total = WeeklyEngine.priceEstimate(items, options: products)?.amount else {
+            return .init(note: "Пока нет цены на каждый ингредиент по этому адресу.")
         }
-        guard !prices.isEmpty else { return .init(note: "Для этого адреса пока нет подходящих товаров с известным количеством.") }
-        let note = prices.count == items.count
-            ? "Стоимость упаковок и весовых товаров, без доставки."
-            : "Только \(prices.count) из \(items.count) позиций, без доставки."
-        return .init(amount: prices.reduce(0, +), note: note)
+        return .init(amount: total, note: "Минимальная закупка целыми упаковками и на развес, без доставки.")
+    }
+
+    private var purchaseReminders: [CartMissingIngredient]? {
+        guard !weekShopping, catalogContext == context, context.address != nil,
+              model.cartAssociations.values.contains(where: { $0.recipes.contains(where: { $0.id == source.id }) })
+              || model.cartRecipeReminders[source.id] != nil else { return nil }
+        let prior = model.cartRecipeReminders[source.id]?.items ?? []
+        return shoppingItems.enumerated().compactMap { index, item in
+            let previous = prior.first { $0.id == index && $0.name == item.name }
+            guard case .results(let options) = lookups[index] else { return previous }
+            let purchased = options.products.contains { product in
+                model.cartAssociations[product.id]?.recipes.contains(where: { $0.id == source.id }) == true
+            }
+            guard !purchased, previous != nil || !options.products.contains(where: { !$0.substitute }) else { return nil }
+            return CartMissingIngredient(id: index, name: item.name, amount: item.measure(scale: scale))
+        }
     }
 
     private func normalizedName(_ value: String) -> String {
@@ -104,18 +141,18 @@ struct RecipeCartPanel: View {
     var body: some View {
         let search = Search(context: context, retry: retry)
         VStack(alignment: .leading, spacing: 10) {
-            Text("Yerevan City · товары к рецепту")
+            Text(weekShopping ? "Yerevan City · покупки на неделю" : "Yerevan City · товары к рецепту")
                 .textCase(.uppercase)
                 .tracking(0.55)
                 .font(RecipeStyle.font(11, relativeTo: .caption, weight: .semibold))
                 .foregroundStyle(RecipeStyle.accent)
-            Text("Собери корзину")
+            Text(weekShopping ? source.title : "Собери корзину")
                 .font(RecipeStyle.font(23, relativeTo: .title2, weight: .semibold))
                 .foregroundStyle(RecipeStyle.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(shoppingItems.isEmpty
                  ? "Все ингредиенты рецепта уже есть в твоём списке продуктов."
-                 : "Выбери подходящий вариант для каждого продукта и добавь отмеченное в корзину.")
+                 : "Выбери товар и количество. Товар сразу появится в корзине.")
                 .font(RecipeStyle.font(14))
                 .foregroundStyle(RecipeStyle.muted)
             Text(model.storeConnected ? "Магазин подключён" : "Магазин ещё не подключён")
@@ -136,7 +173,12 @@ struct RecipeCartPanel: View {
         .padding(15)
         .modifier(RecipeOutline(surface: RecipeStyle.purchase, border: RecipeStyle.purchaseLine, radius: 17))
         .task(id: search) { await load(search.context) }
-        .onChange(of: costEstimate, initial: true) { _, value in reportCost(value) }
+        .onChange(of: costEstimate, initial: true) { _, value in
+            if let value { reportCost?(value) }
+        }
+        .onChange(of: purchaseReminders, initial: true) { _, value in
+            if let value { model.updateCartReminder(source, items: value) }
+        }
     }
 
     private var connectedStore: some View {
@@ -148,12 +190,11 @@ struct RecipeCartPanel: View {
                     .buttonStyle(StoreButtonStyle())
             } else {
                 addressControls
-                if showsCart { cartPreview }
             }
             if context.address != nil, catalogContext == context, !shoppingItems.isEmpty {
                 VStack(alignment: .leading, spacing: 13) {
                     if lookups.count < shoppingItems.count {
-                        ProgressView("Ищу товары для рецепта…")
+                        ProgressView("Ищу товары по адресу…")
                             .font(RecipeStyle.font(13, relativeTo: .footnote))
                     }
                     ForEach(Array(shoppingItems.enumerated()), id: \.offset) { index, item in
@@ -164,16 +205,6 @@ struct RecipeCartPanel: View {
                             .buttonStyle(StoreButtonStyle())
                             .disabled(saving || lookups.count < shoppingItems.count)
                     }
-                }
-                if !selected.isEmpty {
-                    Button {
-                        Task { await addSelected() }
-                    } label: {
-                        Text(saving ? "Добавляю…" : "Добавить выбранное (\(selected.count)) в корзину")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(StoreButtonStyle(prominent: true))
-                    .disabled(saving)
                 }
             }
             if !message.isEmpty {
@@ -200,30 +231,11 @@ struct RecipeCartPanel: View {
                 .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 9))
                 .disabled(saving)
             if model.addressID != nil {
-                Button(showsCart ? "Скрыть корзину" : "Показать корзину") {
-                    showsCart.toggle()
-                    if showsCart { Task { await refreshCart() } }
-                }
+                Button("Открыть корзину", action: openCart)
                 .buttonStyle(StoreButtonStyle())
                 .disabled(saving)
             }
         }
-    }
-
-    private var cartPreview: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            if loadingCart { ProgressView("Загружаю корзину…") }
-            if !cartError.isEmpty {
-                Text(cartError).foregroundStyle(RecipeStyle.error)
-            } else if let cart = model.cart {
-                CartItemsView(cart: cart, openRecipe: { if $0.id != recipe.id { openRecipe($0) } })
-            }
-        }
-        .font(RecipeStyle.font(13, relativeTo: .footnote))
-        .foregroundStyle(RecipeStyle.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 10))
     }
 
     private func ingredientGroup(_ item: Ingredient, index: Int) -> some View {
@@ -235,7 +247,7 @@ struct RecipeCartPanel: View {
                     .foregroundStyle(RecipeStyle.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                Text(item.measure(scale: Double(servings) / Double(max(1, recipe.servings))))
+                Text(item.measure(scale: scale))
                     .font(RecipeStyle.font(13, relativeTo: .footnote))
                     .foregroundStyle(RecipeStyle.muted)
                     .fixedSize(horizontal: true, vertical: false)
@@ -246,17 +258,21 @@ struct RecipeCartPanel: View {
                     Text(hint).font(RecipeStyle.font(12, relativeTo: .footnote)).foregroundStyle(RecipeStyle.muted)
                 } else if options.products.isEmpty {
                     Text("Подходящих товаров пока нет.").font(RecipeStyle.font(13)).foregroundStyle(RecipeStyle.muted)
+                    if let reference = WeeklyEngine.referenceCost(item, scale: scale), reference > 0 {
+                        Text("По справочной цене закупка обойдётся примерно в " + money(reference) + ".")
+                            .font(RecipeStyle.font(12, relativeTo: .footnote)).foregroundStyle(RecipeStyle.muted)
+                    }
                 }
                 ForEach(options.products) { product in
                     let key = ProductKey(ingredient: index, product: product.id)
+                    let added = model.cartAssociations[product.id]?.recipes.contains(where: { $0.id == source.id }) == true
                     ProductOptionCard(product: product,
                                       quantity: Binding(get: { amounts[key] ?? product.quantity },
                                                         set: { amounts[key] = $0 }),
-                                      selected: selected[index] == product.id) {
-                        if selected[index] == product.id { selected.removeValue(forKey: index) }
-                        else { selected[index] = product.id }
+                                      added: added) {
+                        Task { await add(product, amount: amounts[key] ?? product.quantity) }
                     }
-                    .disabled(saving)
+                    .disabled(saving || model.adjustingCart)
                 }
             case .failed(let error):
                 Text(error).font(RecipeStyle.font(13)).foregroundStyle(RecipeStyle.error)
@@ -271,11 +287,8 @@ struct RecipeCartPanel: View {
         if catalogContext != requested {
             catalogContext = requested
             lookups = [:]
-            selected = [:]
             amounts = [:]
             message = ""
-            showsCart = false
-            cartError = ""
         }
         guard requested.address != nil else { return }
         let items = shoppingItems
@@ -290,7 +303,7 @@ struct RecipeCartPanel: View {
                 guard let index = queue.next() else { return }
                 group.addTask { @MainActor in
                     do {
-                        let response = try await model.choices(items[index], recipe: recipe, servings: requested.servings)
+                        let response = try await model.choices(items[index], title: source.title, scale: scale)
                         return (index, .results(response))
                     } catch {
                         return (index, .failed(error.localizedDescription))
@@ -306,64 +319,38 @@ struct RecipeCartPanel: View {
         }
     }
 
-    private func addSelected() async {
+    private func add(_ product: ProductOption, amount: Int) async {
         let current = context
         guard !saving, catalogContext == current, let address = current.address else { return }
-        let products = selected.keys.sorted().compactMap { index -> (Int, ProductOption, Int)? in
-            guard let id = selected[index],
-                  let product = lookups[index]?.products.first(where: { $0.id == id }) else { return nil }
-            let key = ProductKey(ingredient: index, product: id)
-            return (index, product, product.orderQuantity(amounts[key] ?? product.quantity))
-        }
-        guard !products.isEmpty else { return }
         saving = true
         failedToAdd = false
-        message = ""
+        message = "Добавляю товар…"
         defer { saving = false }
-        var added = 0
-        var failures: [String] = []
-        for (index, product, quantity) in products {
+        do {
+            try await model.add(product, quantity: product.orderQuantity(amount), address: address, source: source)
             guard context == current else { return }
-            do {
-                try await model.add(product, quantity: quantity, address: address, recipe: recipe)
-                guard context == current else { return }
-                selected.removeValue(forKey: index)
-                added += 1
-            } catch {
-                guard context == current else { return }
-                failures.append(product.name + " — " + error.localizedDescription)
-                if (error as? ServiceError)?.status == 409 {
-                    selected.removeValue(forKey: index)
-                    for (position, lookup) in lookups {
-                        if case .results(let options) = lookup {
-                            let remaining = options.products.filter { !model.isUnavailable($0, address: address) }
-                            let hint = remaining.isEmpty ? "Магазин не подтвердил наличие по этому адресу." : options.hint
-                            lookups[position] = .results(.init(products: remaining, hint: hint))
-                        }
-                    }
+            message = "Добавлено в корзину · " + product.name
+        } catch {
+            guard context == current else { return }
+            failedToAdd = true
+            message = product.name + " · " + error.localizedDescription
+            if (error as? ServiceError)?.status == 409 {
+                for (position, lookup) in lookups {
+                    guard case .results(let options) = lookup else { continue }
+                    let remaining = options.products.filter { !model.isUnavailable($0, address: address) }
+                    let hint = remaining.isEmpty ? "Магазин не подтвердил наличие по этому адресу." : options.hint
+                    lookups[position] = .results(.init(products: remaining, hint: hint))
                 }
             }
         }
-        guard catalogContext == current else { return }
-        failedToAdd = !failures.isEmpty
-        message = ((added > 0 ? ["Добавлено товаров: \(added)."] : []) + failures).joined(separator: " ")
-        if showsCart, added > 0 { await refreshCart() }
     }
 
-    private func refreshCart() async {
-        guard !loadingCart else { return }
-        loadingCart = true
-        cartError = ""
-        defer { loadingCart = false }
-        do { try await model.refreshCart() }
-        catch { cartError = error.localizedDescription }
-    }
 }
 
 private struct ProductOptionCard: View {
     let product: ProductOption
     @Binding var quantity: Int
-    let selected: Bool
+    let added: Bool
     var select: () -> Void
     @FocusState private var editing: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -394,8 +381,8 @@ private struct ProductOptionCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(9)
-        .modifier(RecipeOutline(surface: selected ? RecipeStyle.productSelected : RecipeStyle.product,
-                                border: selected ? RecipeStyle.productSelectedLine : RecipeStyle.line,
+        .modifier(RecipeOutline(surface: added ? RecipeStyle.productSelected : RecipeStyle.product,
+                                border: added ? RecipeStyle.productSelectedLine : RecipeStyle.line,
                                 radius: 12))
     }
 
@@ -419,11 +406,11 @@ private struct ProductOptionCard: View {
                 editing = false
                 select()
             } label: {
-                Text(selected ? "Выбрано" : "Выбрать").frame(maxWidth: .infinity)
+                Text(added ? "В корзине" : "В корзину").frame(maxWidth: .infinity)
             }
-            .buttonStyle(StoreButtonStyle(selected: selected))
-            .accessibilityLabel(selected ? "Снять выбор: " + product.name : "Выбрать: " + product.name)
-            .accessibilityAddTraits(selected ? .isSelected : [])
+            .buttonStyle(StoreButtonStyle(selected: added))
+            .accessibilityLabel((added ? "В корзине: " : "В корзину: ") + product.name)
         }
+        .disabled(added)
     }
 }

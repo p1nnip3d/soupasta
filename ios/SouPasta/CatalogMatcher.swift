@@ -22,10 +22,10 @@ final class CatalogMatcher {
         self.context = context
     }
 
-    func lookup(_ item: Ingredient, recipe: Recipe, scale: Double, allergies: [String]) -> Lookup? {
+    func lookup(_ item: Ingredient, title: String, scale: Double, allergies: [String]) -> Lookup? {
         let input: [String: Any] = ["name": item.name, "unit": item.unit, "amount": item.amount]
         guard let rule = context.objectForKeyedSubscript("prepareStoreLookup")
-                .call(withArguments: [input, recipe.title, scale, allergies]),
+                .call(withArguments: [input, title, scale, allergies]),
               let queries = rule.objectForKeyedSubscript("queries")?.toArray() as? [String] else { return nil }
         return Lookup(rule: rule, queries: queries)
     }
@@ -40,8 +40,10 @@ final class CatalogMatcher {
             rule.invokeMethod("rank", withArguments: [candidates])?.toArray() as? [[String: Any]] ?? []
         }
 
-        func enough(_ matches: [[String: Any]]) -> Bool {
-            rule.invokeMethod("enough", withArguments: [matches])?.toBool() ?? false
+        var pageLimit: Int { Int(rule.objectForKeyedSubscript("pageLimit")?.toInt32() ?? 3) }
+
+        func substitutes(_ candidates: [[String: Any]]) -> [[String: Any]] {
+            rule.invokeMethod("substitutes", withArguments: [candidates])?.toArray() as? [[String: Any]] ?? []
         }
 
         func productHint(_ item: Ingredient, matches: [[String: Any]]) -> String? {

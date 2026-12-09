@@ -60,6 +60,7 @@ struct RecipeFeedbackPanel: View {
     let recipe: Recipe
     let servings: Int
     let openRecipe: (Recipe) -> Void
+    let editFocus: FocusState<Bool>.Binding
     @State private var change = ""
     @State private var status = ""
     @State private var working = false
@@ -106,16 +107,20 @@ struct RecipeFeedbackPanel: View {
                         }
                     }
                     TextField("Что изменить?", text: $change, axis: .vertical)
+                        .focused(editFocus)
                         .lineLimit(2...4)
                         .padding(10)
                         .modifier(RecipeOutline())
                     Button {
+                        editFocus.wrappedValue = false
                         Task { await revise() }
                     } label: {
                         if working { ProgressView().accessibilityLabel("Готовлю новый вариант") }
                         else { Text("Собрать новый вариант") }
                     }
                     .buttonStyle(StoreButtonStyle(prominent: true))
+                    .padding(.bottom, 6)
+                    .id(KeyboardAction.revise)
                     .disabled(model.isGenerating || change.trimmed.isEmpty || change.trimmed.utf16.count > changeLimit)
                     if !status.isEmpty { Text(status).foregroundStyle(RecipeStyle.error) }
                     if change.trimmed.utf16.count > changeLimit {
@@ -136,6 +141,11 @@ struct RecipeFeedbackPanel: View {
                     HStack { ratingButton(true); ratingButton(false) }
                     VStack(alignment: .leading) { ratingButton(true); ratingButton(false) }
                 }
+                if let liked = model.ratings[recipe.ratingKey]?.liked {
+                    Label(liked ? "Оценка сохранена · Нравится" : "Оценка сохранена · Не моё", systemImage: "checkmark.circle")
+                        .font(RecipeStyle.font(13, relativeTo: .footnote))
+                        .foregroundStyle(RecipeStyle.accentInk)
+                }
             }
         }
     }
@@ -145,7 +155,7 @@ struct RecipeFeedbackPanel: View {
         return Button {
             model.rate(recipe, liked: liked)
         } label: {
-            Label(liked ? "Нравится" : "Не моё", systemImage: liked ? "hand.thumbsup" : "hand.thumbsdown")
+            Label(liked ? "Нравится" : "Не моё", systemImage: (liked ? "hand.thumbsup" : "hand.thumbsdown") + (selected ? ".fill" : ""))
         }
         .buttonStyle(StoreButtonStyle(selected: selected))
         .accessibilityAddTraits(selected ? .isSelected : [])
