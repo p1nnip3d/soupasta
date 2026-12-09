@@ -737,7 +737,7 @@
       max-width: 420px;
       margin-inline: auto;
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: var(--tab-gap);
       padding: var(--tab-inset);
       border-radius: 999px;
@@ -773,7 +773,7 @@
         position: absolute;
         inset-block: var(--tab-inset);
         inset-inline-start: var(--tab-inset);
-        width: calc((100% - 2 * var(--tab-inset) - 3 * var(--tab-gap)) / 4);
+        width: calc((100% - 2 * var(--tab-inset) - 4 * var(--tab-gap)) / 5);
         border-radius: 999px;
         background: linear-gradient(150deg, rgba(224, 239, 213, .83), rgba(166, 192, 158, .46));
         box-shadow: inset 0 1px 1px rgba(255, 255, 255, .86), inset 0 0 0 1px rgba(75, 111, 74, .16);
@@ -783,8 +783,9 @@
         content: '';
       }
       .tab-bar:has([data-section="recipes"][aria-current="page"])::before { transform: translateX(calc(100% + var(--tab-gap))); }
-      .tab-bar:has([data-section="cart"][aria-current="page"])::before { transform: translateX(calc(200% + 2 * var(--tab-gap))); }
-      .tab-bar:has([data-section="saved"][aria-current="page"])::before { transform: translateX(calc(300% + 3 * var(--tab-gap))); }
+      .tab-bar:has([data-section="week"][aria-current="page"])::before { transform: translateX(calc(200% + 2 * var(--tab-gap))); }
+      .tab-bar:has([data-section="cart"][aria-current="page"])::before { transform: translateX(calc(300% + 3 * var(--tab-gap))); }
+      .tab-bar:has([data-section="saved"][aria-current="page"])::before { transform: translateX(calc(400% + 4 * var(--tab-gap))); }
       .tab-link[aria-current="page"] { background: transparent; }
     }
     .tab-icon { position: relative; display: grid; place-items: center; width: 26px; height: 24px; }
@@ -1387,13 +1388,21 @@
 #recipeEntry[data-recipe-mode='dish'] .recipe-mode-hint { display: none; }
 .humanized-ui .recipe-entry-form {
   gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.humanized-ui .recipe-entry-form .recipe-entry-input {
   padding: clamp(12px, 2.7vw, 20px);
   border: 1px solid #e6dac6;
   border-radius: 26px;
   background: linear-gradient(150deg, #fffefa, #fcfaf4);
   box-shadow: 0 3px 8px rgba(78, 50, 20, .04), 0 14px 35px rgba(78, 50, 20, .08);
 }
-.humanized-ui .recipe-entry-form:focus-within {
+.humanized-ui .recipe-entry-form .recipe-entry-input:focus-within {
   border-color: #d0a958;
   box-shadow: 0 0 0 3px rgba(215, 163, 64, .17), 0 14px 35px rgba(78, 50, 20, .08);
 }
@@ -1727,6 +1736,13 @@
         <div class="recipe-grid" id="recipeGrid" aria-live="polite"></div>
       </section>
       <section class="recipe-details" id="recipeDetails" aria-labelledby="recipeTitle" hidden></section>
+      <section class="results week-view" id="weekView" aria-labelledby="weekTitle" hidden>
+        <h1 id="weekTitle" tabindex="-1">Меню на неделю</h1>
+        <p class="week-muted" data-week-kitchen></p>
+        <div data-week-form></div>
+        <p class="week-muted" data-week-message role="status"></p>
+        <div data-week-result></div>
+      </section>
       <section class="results cart-view" id="cartView" aria-labelledby="cartTitle" hidden>
         <div class="results-top"><h1 id="cartTitle" tabindex="-1">Корзина</h1><p class="results-caption">Продукты из рецептов, добавленные в корзину Yerevan City.</p></div>
         <div class="cart-panel" id="cartPanel" aria-label="Корзина продуктов"></div>
@@ -1738,6 +1754,7 @@
   <nav class="tab-bar glass-surface" id="mainNavigation" aria-label="Разделы SouPasta">
     <a class="tab-link" href="#home" data-section="home" aria-current="page"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="home"></span></span>Главная</a>
     <a class="tab-link" href="#recipes" data-section="recipes"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="book"></span></span>Рецепты</a>
+    <a class="tab-link" href="#week" data-section="week"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="week"></span></span>Меню</a>
     <a class="tab-link" href="#cart" data-section="cart"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="cart"></span><span class="tab-count" id="cartCount" hidden></span></span>Корзина</a>
     <a class="tab-link" href="#saved" data-section="saved"><span class="tab-icon" aria-hidden="true"><span data-ui-icon="heart"></span><span class="tab-count" id="savedCount" hidden></span></span>Сохранённое</a>
   </nav>
@@ -1800,6 +1817,12 @@
           <textarea name="allergies" rows="2" maxlength="600" placeholder="Молоко, арахис"></textarea>
         </label>
         <small>Перечисли через запятую. При покупке проверяй состав и предупреждения о следах аллергенов на упаковке.</small>
+        <label class="account-field">Диета
+          <select name="diet"><option value="">Без ограничений</option><option value="vegetarian">Без мяса и рыбы</option><option value="pescatarian">Рыба и морепродукты, без мяса</option><option value="vegan">Растительная</option><option value="dairyFree">Без молочного</option><option value="glutenFree">Без глютена</option></select>
+        </label>
+        <label class="account-field">Калорийность на человека в день
+          <input name="calories" type="number" min="1000" max="6000" inputmode="numeric" placeholder="По желанию, ккал">
+        </label>
         <button class="store-action primary-small" type="submit">Сохранить настройки кухни</button>
         <p class="account-message" id="kitchenMessage" role="status"></p>
       </form>
@@ -1810,8 +1833,11 @@
   </dialog>
 
   <script type="module">
+    import {effectiveDiets, matchesKitchenDiet, nutritionDietLabels, recipeNutrition} from '/food-nutrition.mjs';
+    import {mountWeeklyMenu,nutritionText} from '/weekly-menu-ui.mjs';
     import {connectRecipeAccount, createRecipeHistory} from '/recipe-account.mjs';
     import {addCartRecipe, cartLineQuantity, cartProductId, groupCart, nextCartQuantity, visibleCartEntries} from '/cart-display.mjs';
+    import {hasBrokenRecipeText, recipeArtworkKey, recipeLanguageTerms, recipeNeedsTextRepair} from '/recipe-quality.mjs';
     import {cookingTips, ratingFor, ratingKey, recommendRecipes} from '/recipe-experience.mjs';
     import {kitchenList, missingKitchenEquipment, recipeAllergy} from '/kitchen-preferences.mjs';
     import {catalogText, storeIngredientKey, storeProductHint, storeMinimum, storeStep, roundPurchaseQuantity, storePurchaseCost, findProductOptions} from '/catalog-matching.mjs';
@@ -1821,6 +1847,12 @@
       return half.map(row => row + [...row].reverse().join(''));
     }
     const pixelArtRows = {
+      week: [
+        '...ii......ii...', '...ia......ai...', '..iiiiiiiiiiii..', '.ihffffffffffhi.',
+        '.ihffffffffffhi.', '.iiiiiiiiiiiiii.', '.ifhffihffihffi.', '.ifhffihffihffi.',
+        '.iffffiffffiffi.', '.iiiiiiiiiiiiii.', '.ifaafifaafiffi.', '.ifaafifaafiffi.',
+        '.iffffiffffiffi.', '.iffffffffffffi.', '..iiiiiiiiiiii..', '................',
+      ],
       cookingPot: [
         '................', '................', '................', '................',
         '................', '................', '................', '..iiiiiiiiiiii..',
@@ -1922,8 +1954,8 @@
     }
 
     function pixelIllustration(key, className='pixel-art') {
-      if (key === 'lemon') {
-        return `<img class="${className}" src="/assets/soupasta-lemon.png" alt="" width="256" height="256">`;
+      if (['lemon', 'smoothie', 'pelmeni', 'vareniki', 'porridge'].includes(key)) {
+        return `<img class="${className}" src="/assets/soupasta-${key}.png" alt="">`;
       }
       const dishIndex = artAtlases.dishes.indexOf(key);
       const atlas = dishIndex === -1 ? 'ingredients' : 'dishes';
@@ -2033,6 +2065,8 @@
     const recipeGrid = document.getElementById('recipeGrid');
     const recipeDetails = document.getElementById('recipeDetails');
     const cartView = document.getElementById('cartView');
+    const weekView = document.getElementById('weekView');
+    const weekTitle = document.getElementById('weekTitle');
     const cartPanel = document.getElementById('cartPanel');
     const cartTitle = document.getElementById('cartTitle');
     const toolbarHistory = document.querySelector('.toolbar-history');
@@ -2090,11 +2124,19 @@
     const kitchenMessage = document.getElementById('kitchenMessage');
     const kitchenKey = 'soupasta.kitchen';
     const guestStoreKey = 'soupasta.store-on-this-browser';
-    let kitchen = {equipment:[], allergies:[]};
+    let kitchen = {equipment:[], allergies:[], diet:'', calories:null};
     try {
       const remembered = JSON.parse(localStorage.getItem(kitchenKey));
-      if (remembered) kitchen = {equipment:kitchenList(remembered.equipment), allergies:kitchenList(remembered.allergies)};
+      if (remembered) kitchen = {
+        equipment:kitchenList(remembered.equipment), allergies:kitchenList(remembered.allergies),
+        diet:Object.hasOwn(nutritionDietLabels,remembered.diet) ? remembered.diet : '',
+        calories:Number(remembered.calories) || null,
+      };
     } catch {}
+    const weeklyMenu = mountWeeklyMenu(weekView, {
+      getKitchen:() => kitchen, getOwner:() => recipeHistory.owner,
+      onRecipe:id => openRecipe(id),
+    });
     let saved = new Set(JSON.parse(localStorage.getItem('vkusno-saved') || '[]'));
 
     function cleanText(text) { return text.toLowerCase().replaceAll('ё','е').trim(); }
@@ -2146,7 +2188,7 @@
       return {
         servings: Number(recipeServingsSelect.value) || 2,
         maxTime: Number(recipeTimeSelect.value) || null,
-        diets: activeDiets(),
+        diets: effectiveDiets(kitchen.diet,activeDiets()),
         recipeVibe: selectedRecipeVibe(),
         kitchen,
       };
@@ -2156,7 +2198,7 @@
       const changed = servings !== 2 || maxTime !== null || diets.length > 0
         || recipeVibe.budget !== 'balanced' || recipeVibe.effort !== 'balanced';
       recipeSettingsReset.hidden = !changed;
-      const customized = changed || kitchen.equipment.length || kitchen.allergies.length;
+      const customized = changed || kitchen.equipment.length || kitchen.allergies.length || kitchen.diet || kitchen.calories;
       recipeSettingsIndicator.hidden = !customized;
       recipeVibeButton.setAttribute('aria-label', customized ? 'Вайб рецепта, есть настройки' : 'Вайб рецепта');
     }
@@ -2178,14 +2220,15 @@
     }
     function findRecipe(recipeId) {
       return recipes.find(recipe => recipe.id === recipeId)
-        || historyEntryFor(recipeId)?.recipes.find(recipe => recipe.id === recipeId);
+        || historyEntryFor(recipeId)?.recipes.find(recipe => recipe.id === recipeId)
+        || weeklyMenu.recipe(recipeId);
     }
     function filteredRecipes() {
       const {maxTime, diets} = selectedRecipeSettings();
       return recipes.filter(recipe => (!maxTime || recipe.time <= maxTime) && diets.every(diet => recipe[diet]) && fitsKitchen(recipe));
     }
     function fitsKitchen(recipe) {
-      return !recipeAllergy(recipe, kitchen.allergies) && !missingKitchenEquipment(recipe, kitchen.equipment);
+      return matchesKitchenDiet(recipe,kitchen.diet) && !recipeAllergy(recipe, kitchen.allergies) && !missingKitchenEquipment(recipe, kitchen.equipment);
     }
     function recipeCards(list, mode) {
       if (!list.length) {
@@ -2198,11 +2241,12 @@
           ? document.body.classList.contains('humanized-ui') ? (list[0] === recipe ? 'На сегодня' : '') : 'Идея на сегодня'
           : mode === 'history' && recipe.source === 'local' ? 'Встроенный рецепт' : '';
         const recipeId = escapeHtml(recipe.id);
+        const image = recipe.id.startsWith('week-') ? recipe.artKey : recipeArtwork(recipe.title);
         return `<article class="recipe-card">
           <div class="card-art" style="--art:${escapeHtml(recipe.art)}">
             ${badge ? `<span class="match-badge">${badge}</span>` : ''}
             <button class="favorite glass-surface" data-favorite="${recipeId}" aria-pressed="${saved.has(recipe.id)}" aria-label="Сохранить рецепт">${pixelIcon('heart')}</button>
-            ${pixelIllustration(recipe.artKey || 'dinner','recipe-pixel pixel-art')}
+            ${image === 'plate' ? pixelIcon('cookingPot') : pixelIllustration(image,'recipe-pixel pixel-art')}
           </div>
           <div class="card-body">
             <div class="card-category">${escapeHtml(recipe.category)}</div>
@@ -2232,7 +2276,7 @@
       count.hidden = available === 0;
     }
     function routeFromLocation() {
-      const match = /^#(home|recipes|history|cart|saved)(?:\/([a-z0-9-]+))?$/u.exec(location.hash);
+      const match = /^#(home|recipes|history|week|cart|saved)(?:\/([a-z0-9-]+))?$/u.exec(location.hash);
       if (match) return {section:match[1], recipeId:match[2]};
       return {section:location.hash === '#ideas' ? 'recipes' : 'home'};
     }
@@ -2250,9 +2294,11 @@
     function renderSection(section) {
       activateSection(section);
       homeView.hidden = section !== 'home';
-      resultsView.hidden = section === 'home' || section === 'cart';
+      resultsView.hidden = section === 'home' || section === 'cart' || section === 'week';
       cartView.hidden = section !== 'cart';
-      if (section === 'home') return;
+      weekView.hidden = section !== 'week';
+      restartPromptExample();
+      if (section === 'home' || section === 'week') return;
       if (section === 'cart') {
         renderCartView();
         if (store.connected && !store.cart) void refreshCart();
@@ -2292,6 +2338,7 @@
       if (ownerChanged) {
         const previousOwner = displayedHistoryOwner;
         displayedHistoryOwner = recipeHistory.owner;
+        weeklyMenu.sync();
         preparedRecipe = null;
         openPreparedRecipe.hidden = true;
         pantryRecipeGrid.replaceChildren();
@@ -2304,7 +2351,7 @@
           ingredientKeys.length = 0;
           renderIngredientChips();
         }
-        if (currentRecipe?.id.startsWith('generated-')) {
+        if (/^(?:generated|week)-/.test(currentRecipe?.id || '')) {
           leaveRecipe();
           history.replaceState(null, '', '#' + routeFromLocation().section);
           renderLocation();
@@ -2325,6 +2372,7 @@
         homeView.hidden = true;
         resultsView.hidden = true;
         cartView.hidden = true;
+        weekView.hidden = true;
         recipeDetails.hidden = false;
         if (currentRecipe?.id !== recipe.id) showRecipe(recipe);
         heading = document.getElementById('recipeTitle');
@@ -2332,7 +2380,7 @@
         if (recipeId && (!firebaseConfig || !recipeId.startsWith('generated-'))) history.replaceState(null, '', '#' + section);
         leaveRecipe();
         renderSection(section);
-        heading = section === 'home' ? homeTitle : section === 'cart' ? cartTitle : resultsTitle;
+        heading = section === 'home' ? homeTitle : section === 'cart' ? cartTitle : section === 'week' ? weekTitle : resultsTitle;
       }
       if (moveFocus) {
         heading?.focus({preventScroll:true});
@@ -2396,43 +2444,27 @@
       const query = cleanText(promptTitle(raw));
       return recipes.find(recipe => cleanText(recipe.title) === query);
     }
-    function recipeIllustrationKey(title, fallback) {
-      const name = cleanText(title);
-      const pasta = /паст[ауы]|спагетти|макарон|феттуч|пенне|лингвин/u.test(name) && !/томатн[а-я]* паст|арахисов[а-я]* паст/u.test(name);
-      if (pasta && /лосос|семг/u.test(name)) return 'salmon-pasta';
-      const dishes = [
-        [/рамен/u, 'ramen'], [/омлет|яичниц/u, 'omelet'], [/кесадил/u, 'quesadilla'],
-        [/олад[ььи]|панкейк|блин/u, 'pancakes'], [/карри/u, 'curry'], [/суп|борщ/u, 'soup'],
-        [/салат/u, 'salad'], [/сэндвич|бутерброд|тост/u, 'sandwich'], [/торт|пирожн/u, 'cake'],
-        [/греч/u, 'buckwheat'], [/лосос|семг|форел/u, 'salmon'],
-      ];
-      return dishes.find(([pattern]) => pattern.test(name))?.[1] || (pasta ? 'pasta' : fallback);
-    }
-    function recipeArtwork(title, fallback) {
-      const name = catalogText(title);
-      const builtIn = recipes.find(recipe => catalogText(recipe.title) === name);
-      let matched = builtIn?.artKey;
-      if (!matched && /^рамен(?: |$)/u.test(name)) matched = 'ramen';
-      if (!matched && /^(?:паста|спагетти|феттучини|пенне) с (?:лососем|семгой)(?: в сливочном соусе)?$/u.test(name)) {
-        matched = 'salmon-pasta';
-      }
-      return {artKey:matched || recipeIllustrationKey(title, fallback), needsIllustration:!matched};
+    function recipeArtwork(title) {
+      const key = recipeArtworkKey(title);
+      return key === 'plate' ? (findBuiltInRecipe(title)?.artKey || key) : key;
     }
     function recipeFromAI(data) {
       const styles = {
-        'ЗАВТРАК': ['pancakes','linear-gradient(135deg,#f2d590,#e9b36e)'],
-        'ОБЕД': ['salad','linear-gradient(135deg,#d6e1bc,#a8c59d)'],
-        'УЖИН': ['dinner','linear-gradient(135deg,#f6d697,#f5b98d)'],
-        'ДЕСЕРТ': ['cake','linear-gradient(135deg,#f3c4cf,#efb18f)'],
-        'ПЕРЕКУС': ['sandwich','linear-gradient(135deg,#d9c69e,#a9c393)']
+        'ЗАВТРАК': 'linear-gradient(135deg,#f2d590,#e9b36e)',
+        'ОБЕД': 'linear-gradient(135deg,#d6e1bc,#a8c59d)',
+        'УЖИН': 'linear-gradient(135deg,#f6d697,#f5b98d)',
+        'ДЕСЕРТ': 'linear-gradient(135deg,#f3c4cf,#efb18f)',
+        'ПЕРЕКУС': 'linear-gradient(135deg,#d9c69e,#a9c393)'
       };
-      const [artKey, art] = styles[data.category] || styles['УЖИН'];
+      const art = styles[data.category] || styles['УЖИН'];
+      const artKey = recipeArtwork(data.title);
       return {
         source: data.provider,
         vibe: data.vibe || null,
         title: data.title,
         category: data.category + ' · ' + data.time + ' МИНУТ',
-        ...recipeArtwork(data.title, artKey),
+        artKey,
+        needsIllustration: artKey === 'plate',
         art,
         time: data.time,
         difficulty: data.difficulty,
@@ -2466,7 +2498,8 @@
     function showRecipe(selectedRecipe) {
       resetDishIllustration();
       currentRecipe = {...selectedRecipe, ingredients:mergeRecipeIngredients(selectedRecipe.ingredients)};
-      currentServings = historyEntryFor(selectedRecipe.id) ? selectedRecipe.servings : Number(recipeServingsSelect.value) || 2;
+      currentServings = historyEntryFor(selectedRecipe.id) || selectedRecipe.id.startsWith('week-')
+        ? selectedRecipe.servings : Number(recipeServingsSelect.value) || 2;
       resetStoreProducts();
       store.message = '';
       store.messageType = '';
@@ -2482,11 +2515,12 @@
       dishImageUrl = '';
     }
     function renderDishIllustration(recipe) {
-      if (!dishImageUrl) return pixelIllustration(recipe.artKey || 'dinner','recipe-pixel pixel-art');
+      const image = recipe.id.startsWith('week-') ? recipe.artKey : recipeArtwork(recipe.title);
+      if (!dishImageUrl) return image === 'plate' ? pixelIcon('cookingPot') : pixelIllustration(image, 'recipe-pixel pixel-art');
       return `<img class="recipe-pixel pixel-art generated-dish-illustration" src="${escapeHtml(dishImageUrl)}" alt="">`;
     }
     async function showDishIllustration(recipe) {
-      if (!dishImageAvailable || !recipe.needsIllustration) return;
+      if (!dishImageAvailable || recipeArtwork(recipe.title) !== 'plate' || !['gemini', 'openrouter', 'groq', 'rusapix'].includes(recipe.source)) return;
       const request = new AbortController();
       dishImageRequest = request;
       try {
@@ -2519,8 +2553,11 @@
       const recipeOrigin = isGenerated ? 'Сгенерировано ИИ'
         : currentRecipe.source === 'local' ? 'Встроенный рецепт' : 'Готовый рецепт приложения';
       const allergy = recipeAllergy(currentRecipe, kitchen.allergies);
+      const nutrients = recipeNutrition(currentRecipe);
       const prepSteps = currentRecipe.prepSteps || [];
-      const tips = cookingTips(currentRecipe);
+      const needsTextRepair = isGenerated && recipeNeedsTextRepair(currentRecipe);
+      const safeTerms = recipeLanguageTerms([currentRecipe.title, ...currentRecipe.ingredients.map(item => item.name)]);
+      const tips = cookingTips(currentRecipe).filter(tip => !hasBrokenRecipeText(tip, safeTerms));
       recipeDetails.innerHTML = `
         <article class="recipe-sheet">
         <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
@@ -2533,10 +2570,15 @@
           ${allergy ? `<p class="recipe-allergy-note" role="alert">В этом рецепте есть совпадение с твоей аллергией «${escapeHtml(allergy)}». Выбери другое блюдо или собери новый рецепт с заменой.</p>` : ''}
           ${request ? `<p class="recipe-request"><b>Исходный запрос</b> · ${escapeHtml(request.text)}</p>` : ''}
           <div class="servings-row"><span>Порции</span><span class="serving-control"><button data-serve="-1" aria-label="Меньше порций">${pixelIcon('minus')}</button><b>${currentServings}</b><button data-serve="1" aria-label="Больше порций">${pixelIcon('plus')}</button></span></div>
+          ${nutrients ? `<section class="recipe-nutrition"><h3>КБЖУ на порцию</h3><p>${nutritionText(nutrients)}</p><small>${nutrients.missing ? 'Учтено '+nutrients.matched+' из '+(nutrients.matched+nutrients.missing)+' ингредиентов.' : 'Примерно, по весу ингредиентов.'}</small></section>` : ''}
+          <section class="recipe-estimate" data-recipe-cost aria-label="Примерная стоимость рецепта" role="status"></section>
           <div class="recipe-columns"><section><h3>Ингредиенты</h3><ul class="ingredient-list">${currentRecipe.ingredients.map(item=>`<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatAmount(item.amount,item.unit,scale))}</span></li>`).join('')}</ul></section>
             <div>
-              ${prepSteps.length ? `<section class="recipe-prep"><h3>Подготовка продуктов</h3><ol class="steps">${prepSteps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol></section>` : ''}
-              <section><h3>Как приготовить</h3><ol class="steps">${currentRecipe.steps.map(step=>`<li>${escapeHtml(step)}</li>`).join('')}</ol></section>
+              ${!needsTextRepair && prepSteps.length ? `<section class="recipe-prep"><h3>Подготовка продуктов</h3><ol class="steps">${prepSteps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol></section>` : ''}
+              <section><h3>Как приготовить</h3>${needsTextRepair
+                ? `<p class="recipe-repair-note">В шагах этого рецепта есть ошибки.</p>
+                    <button type="button" class="store-action" data-refine-preset="Сохрани блюдо и ингредиенты. Перепиши инструкции целиком на грамотном русском языке.">Переписать шаги</button>`
+                : `<ol class="steps">${currentRecipe.steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`}</section>
             </div></div>
           ${tips.length ? `<aside class="recipe-tips" aria-labelledby="recipeTipsTitle">
             <h3 id="recipeTipsTitle">Чтобы получилось</h3>
@@ -2735,18 +2777,61 @@
       }
       panel.innerHTML = html;
     }
+    function renderRecipeCost(missing, allergy) {
+      const estimate = recipeDetails.querySelector('[data-recipe-cost]');
+      if (!estimate) return;
+      estimate.hidden = Boolean(allergy);
+      if (allergy) return;
+
+      let amount = '';
+      let note;
+      if (!missing.length) {
+        amount = storeMoney(0);
+        note = 'Все продукты уже есть.';
+      } else if (!store.connected) {
+        note = 'Подключи Yerevan City, чтобы увидеть цены.';
+      } else if (!store.addressId) {
+        note = 'Выбери адрес доставки, чтобы увидеть цены.';
+      } else if (store.searchRequest) {
+        note = 'Проверяем цены по выбранному адресу…';
+      } else if (!store.searchStarted) {
+        note = 'Найди варианты товаров, чтобы рассчитать стоимость.';
+      } else {
+        const prices = missing.flatMap(item => {
+          const options = store.productsByKey[storeIngredientKey(item)] || [];
+          const costs = options.filter(product => product.knownQuantity)
+            .map(product => storePurchaseCost(product, product.purchaseQuantity))
+            .filter(cost => Number.isFinite(cost) && cost > 0);
+          return costs.length ? [Math.min(...costs)] : [];
+        });
+        if (prices.length) {
+          amount = '≈ ' + storeMoney(prices.reduce((sum, price) => sum + price, 0));
+          note = prices.length === missing.length ? 'Стоимость упаковок и весовых товаров, без доставки.'
+            : `Только ${prices.length} из ${missing.length} позиций, без доставки.`;
+        } else {
+          note = 'Для этого адреса пока нет подходящих товаров с известным количеством.';
+        }
+      }
+      const markup = `<div><strong>Примерная стоимость</strong>${amount ? `<b>${amount}</b>` : ''}</div><p>${note}</p>`;
+      if (estimate.dataset.markup !== markup) {
+        estimate.dataset.markup = markup;
+        estimate.innerHTML = markup;
+      }
+    }
     function renderStorePanel() {
       const box = recipeDetails.querySelector('.shopping-box');
       if (!box) {
         renderCartView();
         return;
       }
-      if (recipeAllergy(currentRecipe, kitchen.allergies)) {
+      const allergy = recipeAllergy(currentRecipe, kitchen.allergies);
+      const missing = missingRecipeIngredients();
+      renderRecipeCost(missing, allergy);
+      if (allergy) {
         box.innerHTML = '<h3>Покупки по рецепту</h3><p class="shopping-copy">Подбор товаров для этого рецепта скрыт из-за аллергии в настройках кухни.</p>';
         renderCartView();
         return;
       }
-      const missing = missingRecipeIngredients();
       const status = store.connected ? 'Магазин подключён' : 'Магазин ещё не подключён';
       let html = '<div><span class="shopping-eyebrow">Yerevan City · товары к рецепту</span><h3>Собери корзину</h3><p class="shopping-copy">';
       html += missing.length ? 'Выбери подходящий вариант для каждого продукта и добавь отмеченное в корзину магазина.' : 'Все ингредиенты рецепта уже есть в твоём списке продуктов.';
@@ -2894,14 +2979,20 @@
         ${!items.length ? '<p class="store-message">В корзине пока нет товаров.</p>' : ''}
         ${groups.map(({recipe, shared, products}) => `<section class="cart-recipe-group">
           <div class="cart-recipe-heading">
-            ${recipe ? `<span class="cart-recipe-art" aria-hidden="true">${pixelIllustration(recipe.artKey || 'dinner','pixel-art')}</span>` : ''}
+            ${recipe && recipeArtwork(recipe.title) !== 'plate' ? `<span class="cart-recipe-art" aria-hidden="true">${pixelIllustration(recipeArtwork(recipe.title),'pixel-art')}</span>` : ''}
             <h5>${escapeHtml(recipe?.title || (shared ? 'Для нескольких рецептов' : 'Другие покупки'))}</h5>
             ${recipe ? recipeLink(recipe) : ''}
           </div>
           <div class="cart-products">${products.map(product => card(product, shared)).join('')}</div>
         </section>`).join('')}
-        ${cart.totalPrice == null ? '' : `<div class="store-cart-total"><span>Товары</span><span>${storeMoney(cart.totalPrice)}</span></div>`}
-        ${cart.deliveryFee == null ? '' : `<div class="store-cart-total"><span>Доставка</span><span>${storeMoney(cart.deliveryFee)}</span></div>`}
+        ${cart.totalPrice == null && cart.deliveryFee == null ? '' : `
+          <section class="cart-summary" aria-label="Стоимость корзины">
+            <header><strong>Итого</strong>${cart.totalPrice != null && cart.deliveryFee != null ? `<b>${storeMoney(Number(cart.totalPrice) + Number(cart.deliveryFee))}</b>` : ''}</header>
+            <dl>
+              ${cart.totalPrice == null ? '' : `<div><dt>Товары</dt><dd>${storeMoney(cart.totalPrice)}</dd></div>`}
+              ${cart.deliveryFee == null ? '' : `<div><dt>Доставка</dt><dd>${storeMoney(cart.deliveryFee)}</dd></div>`}
+            </dl>
+          </section>`}
       </section>`;
     }
     function renderCartView() {
@@ -3163,6 +3254,7 @@
       if (busy) form.setAttribute('aria-busy', 'true');
       else form.removeAttribute('aria-busy');
       button.disabled = busy;
+      restartPromptExample();
       dishCooking.hidden = !dishPromptForm.hasAttribute('aria-busy') && !pantryForm.hasAttribute('aria-busy');
     }
     function showPantryStatus(message, error = false) {
@@ -3238,6 +3330,39 @@
     });
     ingredientBox.addEventListener('click', event => { const button = event.target.closest('[data-remove]'); if (button) removeIngredient(Number(button.dataset.remove)); });
     document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => addIngredient(button.dataset.ingredient)));
+    const promptExamples = {
+      dish: ['паста с лососем', 'грибной суп', 'банановые оладьи', 'карри с нутом'],
+      pantry: ['яйца, помидоры, сыр', 'нут, морковь, рис', 'банан, овсянка, молоко'],
+    };
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let exampleTimer;
+
+    function restartPromptExample() {
+      clearTimeout(exampleTimer);
+      const examples = promptExamples[recipeMode];
+      const active = () => !reducedMotion.matches && !document.hidden && !recipeEntry.closest('[hidden]')
+        && document.activeElement !== ingredientInput && !ingredientInput.value && !sharedRecipeSubmit.disabled;
+      ingredientInput.placeholder = 'Например, ' + examples[0];
+      if (!active()) return;
+      let index = 0;
+      function type(length) {
+        if (!active()) return;
+        const letters = Array.from(examples[index]);
+        ingredientInput.placeholder = 'Например, ' + letters.slice(0, length).join('');
+        if (length && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(6);
+        if (length < letters.length) {
+          exampleTimer = setTimeout(() => type(length + 1), 65);
+        } else {
+          index = (index + 1) % examples.length;
+          exampleTimer = setTimeout(() => type(0), 1900);
+        }
+      }
+      type(0);
+    }
+    for (const event of ['input', 'focus', 'blur']) ingredientInput.addEventListener(event, restartPromptExample);
+    document.addEventListener('visibilitychange', restartPromptExample);
+    reducedMotion.addEventListener('change', restartPromptExample);
+
     function setRecipeMode(mode) {
       const nextMode = mode === 'pantry' ? 'pantry' : 'dish';
       if (nextMode !== recipeMode) {
@@ -3257,7 +3382,7 @@
         button.setAttribute('aria-pressed', String(active));
       });
       const pantryMode = recipeMode === 'pantry';
-      ingredientInput.placeholder = pantryMode ? 'Например, яйца, помидоры, сыр' : 'Например, паста с лососем';
+      restartPromptExample();
       ingredientInput.setAttribute('aria-label', pantryMode ? 'Продукты, которые есть дома' : 'Название блюда');
       ingredientInput.maxLength = pantryMode ? 500 : 100;
       sharedRecipeSubmitLabel.textContent = pantryMode ? 'Подобрать по продуктам' : 'Собрать рецепт';
@@ -3269,6 +3394,7 @@
       pantryResults.hidden = true;
       showPantryStatus('');
     }
+    restartPromptExample();
     recipeModeButtons.forEach(button => button.addEventListener('click', () => setRecipeMode(button.dataset.recipeModeButton)));
     function setRecipeVibeOpen(open) {
       recipeVibePanel.hidden = !open;
@@ -3428,7 +3554,8 @@
       link.addEventListener('click', event => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        navigateToSection(link.dataset.section);
+        if (currentRecipe && link.dataset.section === activeSection) backFromRecipe();
+        else navigateToSection(link.dataset.section);
       });
     });
     window.addEventListener('hashchange', () => renderLocation(true, true));
@@ -3464,17 +3591,22 @@
       kitchenSettings.scrollIntoView({block:'nearest'});
     });
     for (const name of ['equipment', 'allergies']) kitchenForm.elements[name].value = kitchen[name].join(', ');
+    kitchenForm.elements.diet.value = kitchen.diet;
+    kitchenForm.elements.calories.value = kitchen.calories ?? '';
     kitchenForm.addEventListener('submit', event => {
       event.preventDefault();
       const next = {
         equipment:kitchenList(kitchenForm.elements.equipment.value),
         allergies:kitchenList(kitchenForm.elements.allergies.value),
+        diet:kitchenForm.elements.diet.value,
+        calories:Number(kitchenForm.elements.calories.value) || null,
       };
-      if (Object.values(next).some(items => items.length > 12 || items.some(item => item.length > 48))) {
+      if ([next.equipment,next.allergies].some(items => items.length > 12 || items.some(item => item.length > 48))) {
         kitchenMessage.textContent = 'Укажи до 12 названий в каждом поле, до 48 символов на название.';
         return;
       }
       kitchen = next;
+      weeklyMenu.settingsChanged();
       kitchenMessage.textContent = 'Запомнил. Учту это при подборе рецептов.';
       try {
         localStorage.setItem(kitchenKey, JSON.stringify(kitchen));
@@ -3528,7 +3660,9 @@
     recipeDetails.addEventListener('click', event => {
       const preset = event.target.closest('[data-refine-preset]');
       if (preset) {
-        const input = preset.form.elements.change;
+        const form = preset.form || recipeDetails.querySelector('[data-refine-form]');
+        form.closest('details').open = true;
+        const input = form.elements.change;
         input.value = preset.dataset.refinePreset;
         input.focus();
         return;
@@ -3549,7 +3683,7 @@
       }
       const serve = event.target.closest('[data-serve]');
       if (serve) {
-        currentServings = Math.max(1, Math.min(12, currentServings + Number(serve.dataset.serve)));
+        currentServings = Math.max(1, Math.min(Math.max(12,currentRecipe.servings), currentServings + Number(serve.dataset.serve)));
         resetStoreProducts();
         store.message = 'Количество порций изменено. Найди товары заново для нового списка.';
         store.messageType = '';
@@ -3692,6 +3826,7 @@
       }
     });
     document.getElementById('accountStorePanel').addEventListener('submit', submitStoreLogin);
+    weeklyMenu.sync();
     updateSavedCount();
     renderLocation();
     restoreGuestStore();

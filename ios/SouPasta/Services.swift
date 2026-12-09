@@ -98,10 +98,22 @@ private enum HTTP {
 
 actor SouPastaAPI {
     private static let base = URL(string: "https://soupasta.onrender.com/api/mobile/")!
-    private let sessionKey = "store-session"
-    private var token = Keychain.string("store-session")
-    private var openingSession: Task<String, Error>?
+    struct ShopAccess: Sendable {
+        let owner: String
+        let bearer: String?
 
+        var sessionKey: String {
+            if owner == "guest" { return "store-session" }
+            return "store-session-" + (bearer == nil ? "device-" : "account-") + owner
+        }
+    }
+
+    private lazy var catalogMatcher = CatalogMatcher()
+    private let recipeSessionKey = "recipe-session"
+    private var tokens: [String: String] = [:]
+    private var openingSessions: [String: Task<String, Error>] = [:]
+
+    struct LinkStatus: Decodable { let linked: Bool; let expired: Bool }
     struct ShopStatus: Decodable { let addresses: [StoreAddress] }
     struct Options: Decodable, Sendable { let products: [ProductOption]; let hint: String? }
     private struct MobileSession: Decodable { let token: String }
@@ -160,7 +172,7 @@ actor SouPastaAPI {
             }
         }
         let call = RecipeCall(dish: dish, revision: context, mood: mood, pantry: pantry,
-                              servings: settings.servings, maxTime: settings.maxTime, diets: settings.diets,
+                              servings: settings.servings, maxTime: settings.maxTime, diets: settings.effectiveDiets,
                               recipeVibe: settings.recipeVibe, kitchen: settings.kitchen)
         let data = try JSONEncoder().encode(call)
         if input.kind == .dish {
@@ -178,51 +190,97 @@ actor SouPastaAPI {
         return data.isEmpty ? nil : data
     }
 
-    func addresses() async throws -> [StoreAddress] {
-        let response: ShopStatus = try await post("session/check")
+    func linkStatus(access: ShopAccess) async throws -> LinkStatus {
+        try await post("store/link/status", access: access)
+    }
+
+    func addresses(access: ShopAccess) async throws -> [StoreAddress] {
+        let response: ShopStatus = try await post("session/check", access: access)
         return response.addresses
     }
 
-    func requestSMS(_ phone: String) async throws {
-        let _: Empty = try await post("login/request", ["phone": phone])
+    func requestSMS(_ phone: String, access: ShopAccess) async throws {
+        let _: Empty = try await post("login/request", ["phone": phone], access: access)
     }
 
-    func confirmSMS(_ phone: String, code: String) async throws {
-        let _: Empty = try await post("login/confirm", ["phone": phone, "code": code])
+    func confirmSMS(_ phone: String, code: String, access: ShopAccess) async throws {
+        let _: Empty = try await post("login/confirm", ["phone": phone, "code": code], access: access)
     }
 
-    func options(_ item: Ingredient, in recipe: Recipe, scale: Double, allergies: [String], address: Int?) async throws -> Options {
-        var parameters: [String: Any] = [
-            "name": item.name, "unit": item.unit, "amount": item.amount * scale,
-            "recipeTitle": recipe.title, "allergies": allergies,
-        ]
-        if let address { parameters["addressId"] = address }
-        return try await post("products/options", parameters)
+    func options(_ item: Ingredient, in recipe: Recipe, scale: Double, allergies: [String], address: Int?, access: ShopAccess) async throws -> Options {
+        guard let lookup = catalogMatcher?.lookup(item, recipe: recipe, scale: scale, allergies: allergies) else {
+            var parameters: [String: Any] = [
+                "name": item.name, "unit": item.unit, "amount": item.amount * scale,
+                "recipeTitle": recipe.title, "allergies": allergies,
+            ]
+            if let address { parameters["addressId"] = address }
+            return try await post("products/options", parameters, access: access)
+        }
+        var candidates: [String: [String: Any]] = [:]
+        var matches: [[String: Any]] = []
+        var catalogFailure: Error?
+        var successfulPages = 0
+        for query in lookup.queries {
+            for page in 1...2 {
+                try Task.checkCancellation()
+                var parameters: [String: Any] = ["query": query, "page": page]
+                if let address { parameters["addressId"] = address }
+                do {
+                    let data = try await response("products/search",
+                                                  data: JSONSerialization.data(withJSONObject: parameters), access: access)
+                    guard let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let products = envelope["products"] as? [[String: Any]] else {
+                        throw ServiceError(message: "Каталог магазина вернул некорректный список товаров.")
+                    }
+                    successfulPages += 1
+                    for product in products {
+                        if let id = product["id"] {
+                            candidates[String(describing: id)] = product
+                        }
+                    }
+                    let pageCount = envelope["pageCount"] as? Int ?? 0
+                    if pageCount <= page { break }
+                } catch let error as ServiceError where error.status == 401 || error.status == 403 || error.status == 429 {
+                    throw error
+                } catch {
+                    try Task.checkCancellation()
+                    catalogFailure = error
+                    break
+                }
+            }
+            matches = lookup.rank(Array(candidates.values))
+            if lookup.enough(matches) { break }
+        }
+        if successfulPages == 0, let catalogFailure { throw catalogFailure }
+        let topMatches = Array(matches.prefix(3))
+        let products = try JSONDecoder().decode([ProductOption].self, from: JSONSerialization.data(withJSONObject: topMatches))
+        let hint = lookup.queries.isEmpty ? lookup.hint : lookup.productHint(item, matches: topMatches)
+        return .init(products: products, hint: hint)
     }
 
-    func cart(address: Int) async throws -> StoreCart {
-        try await post("cart/get", ["addressId": address])
+    func cart(address: Int, access: ShopAccess) async throws -> StoreCart {
+        try await post("cart/get", ["addressId": address], access: access)
     }
 
-    func add(_ product: ProductOption, quantity: Int, address: Int) async throws {
-        try await setQuantity(product.id, weighted: product.isKilogram, quantity: quantity, address: address)
+    func add(_ product: ProductOption, quantity: Int, address: Int, access: ShopAccess) async throws {
+        try await setQuantity(product.id, weighted: product.isKilogram, quantity: quantity, address: address, access: access)
     }
 
-    func setQuantity(_ id: Int, weighted: Bool, quantity: Int, address: Int) async throws {
+    func setQuantity(_ id: Int, weighted: Bool, quantity: Int, address: Int, access: ShopAccess) async throws {
         let _: Empty = try await post("cart/add", [
             "addressId": address, "productId": id, weighted ? "grams" : "count": quantity
-        ])
+        ], access: access)
     }
 
-    func updateQuantity(_ line: StoreCart.Line, quantity: Int, address: Int) async throws -> StoreCart? {
+    func updateQuantity(_ line: StoreCart.Line, quantity: Int, address: Int, access: ShopAccess) async throws -> StoreCart? {
         do {
             return try await post("cart/quantity", [
                 "addressId": address, "productId": line.id, "previousQuantity": line.quantity,
                 line.isKilogram ? "grams" : "count": quantity,
-            ])
+            ], access: access)
         } catch let error as ServiceError where error.status == 404 {
             do {
-                try await setQuantity(line.id, weighted: line.isKilogram, quantity: quantity, address: address)
+                try await setQuantity(line.id, weighted: line.isKilogram, quantity: quantity, address: address, access: access)
                 return nil
             } catch var legacyError as ServiceError where legacyError.status == 409 {
                 legacyError.code = "legacy_store_unavailable"
@@ -231,24 +289,29 @@ actor SouPastaAPI {
         }
     }
 
-    func remove(_ product: Int, address: Int) async throws -> StoreCart {
-        try await post("cart/remove", ["addressId": address, "productId": product])
+    func remove(_ product: Int, address: Int, access: ShopAccess) async throws -> StoreCart {
+        try await post("cart/remove", ["addressId": address, "productId": product], access: access)
     }
 
-    func resetStore() async {
-        let previous = token
-        openingSession?.cancel()
-        openingSession = nil
-        token = nil
-        Keychain.set(nil, for: sessionKey)
+    func resetStore(access: ShopAccess) async throws {
+        if access.bearer != nil {
+            let _: Empty = try await post("store/link/remove", access: access)
+        }
+        let key = access.sessionKey
+        let previous = tokens.removeValue(forKey: key) ?? Keychain.string(key)
+        openingSessions.removeValue(forKey: key)?.cancel()
+        Keychain.set(nil, for: key)
         if let previous {
-            _ = try? await perform("session/end", data: Data("{}".utf8), token: previous, timeout: 8)
+            _ = try? await perform("session/end", data: Data("{}".utf8), token: previous, bearer: nil, timeout: 8)
         }
     }
 
-    private func getToken() async throws -> String {
-        if let token { return token }
-        if let openingSession { return try await openingSession.value }
+    private func getToken(_ key: String) async throws -> String {
+        if let token = tokens[key] ?? Keychain.string(key) {
+            tokens[key] = token
+            return token
+        }
+        if let openingSession = openingSessions[key] { return try await openingSession.value }
         let task = Task {
             var request = URLRequest(url: Self.base.appending(path: "session"))
             request.httpMethod = "POST"
@@ -258,44 +321,47 @@ actor SouPastaAPI {
             try Task.checkCancellation()
             return try JSONDecoder().decode(MobileSession.self, from: result).token
         }
-        openingSession = task
-        defer { openingSession = nil }
+        openingSessions[key] = task
+        defer { openingSessions[key] = nil }
         let value = try await task.value
-        token = value
-        Keychain.set(value, for: sessionKey)
+        tokens[key] = value
+        Keychain.set(value, for: key)
         return value
     }
 
-    private func post<T: Decodable>(_ path: String, _ body: [String: Any] = [:]) async throws -> T {
-        try await send(path, data: JSONSerialization.data(withJSONObject: body))
+    private func post<T: Decodable>(_ path: String, _ body: [String: Any] = [:], access: ShopAccess) async throws -> T {
+        try await send(path, data: JSONSerialization.data(withJSONObject: body), access: access)
     }
 
-    private func send<T: Decodable>(_ path: String, data: Data) async throws -> T {
-        try JSONDecoder().decode(T.self, from: await response(path, data: data))
+    private func send<T: Decodable>(_ path: String, data: Data, access: ShopAccess? = nil) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await response(path, data: data, access: access))
     }
 
-    private func response(_ path: String, data: Data) async throws -> Data {
-        let usedToken = try await getToken()
+    private func response(_ path: String, data: Data, access: ShopAccess? = nil) async throws -> Data {
+        let key = access?.sessionKey ?? recipeSessionKey
+        let usedToken = try await getToken(key)
         do {
-            return try await perform(path, data: data, token: usedToken)
+            return try await perform(path, data: data, token: usedToken, bearer: access?.bearer)
         } catch let error as ServiceError where error.code == "mobile_session_expired" {
-            if token == usedToken {
-                token = nil
-                Keychain.set(nil, for: sessionKey)
+            if tokens[key] == usedToken {
+                tokens[key] = nil
+                Keychain.set(nil, for: key)
             }
-            return try await perform(path, data: data, token: getToken())
+            return try await perform(path, data: data, token: getToken(key), bearer: access?.bearer)
         }
     }
 
-    private func perform(_ path: String, data: Data, token: String, timeout: TimeInterval = 70) async throws -> Data {
+    private func perform(_ path: String, data: Data, token: String, bearer: String?, timeout: TimeInterval = 70) async throws -> Data {
         var request = URLRequest(url: Self.base.appending(path: path))
         request.timeoutInterval = timeout
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(token, forHTTPHeaderField: "X-Soupasta-Session")
+        if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
         request.httpBody = data
         return try await HTTP.send(request)
     }
+
 }
 
 struct Empty: Decodable {}

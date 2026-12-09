@@ -37,6 +37,7 @@ struct CartView: View {
                 .foregroundStyle(RecipeStyle.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.bottom, 32)
             .modifier(RecipePageMargins())
         }
         .background(RecipeStyle.paper)
@@ -81,8 +82,10 @@ struct StoreSignInView: View {
                 if model.storeConnected {
                     Label("Магазин подключён", systemImage: "checkmark.circle")
                     Button("Выйти из магазина", role: .destructive) {
-                        Task { await model.disconnectStore() }
+                        run { try await model.disconnectStore() }
                     }
+                } else if model.storeBusy && !working {
+                    ProgressView("Проверяю сохранённый вход…")
                 } else {
                     if codeSent {
                         TextField("Код из SMS", text: $code)
@@ -96,6 +99,12 @@ struct StoreSignInView: View {
                         Button("Изменить номер") { codeSent = false; code = ""; message = "" }
                             .disabled(working)
                     } else {
+                        if model.storeUsesAccount, !model.storeNotice.isEmpty {
+                            Button("Проверить сохранённый вход") {
+                                run { try await model.reconnectStore() }
+                            }
+                            .disabled(working)
+                        }
                         TextField("+374XXXXXXXX", text: $phone)
                             .textContentType(.telephoneNumber).keyboardType(.phonePad)
                         Button("Запросить код") { run {
@@ -107,11 +116,23 @@ struct StoreSignInView: View {
                     }
                 }
                 if working { ProgressView() }
-                if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
+                let notice = message.isEmpty ? model.storeNotice : message
+                if !notice.isEmpty { Text(notice).foregroundStyle(.secondary) }
             } footer: {
-                Text("Аккаунта Yerevan City достаточно для подбора товаров и покупок.")
+                Text(model.storeUsesAccount
+                     ? "При привязке вход в Yerevan City сохраняется в аккаунте SouPasta и доступен на других устройствах."
+                     : "Этот вход в Yerevan City используется на текущем iPhone.")
             }
             .listRowBackground(RecipeStyle.surface)
+            if model.account?.emailVerified == true && !codeSent {
+                Section {
+                    Button(model.storeDeviceOnly ? "Привязать к аккаунту SouPasta" : "Войти только на этом iPhone") {
+                        run { await model.useDeviceStore(!model.storeDeviceOnly) }
+                    }
+                    .disabled(working || model.storeBusy)
+                }
+                .listRowBackground(RecipeStyle.surface)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(RecipeStyle.paper.ignoresSafeArea())

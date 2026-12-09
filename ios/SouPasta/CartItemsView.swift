@@ -66,11 +66,14 @@ struct CartItemsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         if case .recipe(let recipe) = group {
-                            Image(recipe.artKey == "salmon-pasta" ? "SalmonPasta" : recipe.artKey.capitalized)
-                                .resizable().interpolation(.none).scaledToFit()
-                                .padding(4).frame(width: 40, height: 40)
-                                .background(RecipeStyle.accentSoft, in: .rect(cornerRadius: 9))
-                                .accessibilityHidden(true)
+                            let key = Recipe.artworkKey(for: recipe.title)
+                            if key != "plate" {
+                                Image(key == "salmon-pasta" ? "SalmonPasta" : key.capitalized)
+                                    .resizable().interpolation(.none).scaledToFit()
+                                    .padding(4).frame(width: 40, height: 40)
+                                    .background(RecipeStyle.accentSoft, in: .rect(cornerRadius: 9))
+                                    .accessibilityHidden(true)
+                            }
                         }
                         Text(group.title)
                             .font(RecipeStyle.font(16, relativeTo: .headline, weight: .semibold))
@@ -86,12 +89,30 @@ struct CartItemsView: View {
                 .modifier(RecipeOutline(radius: 16))
             }
             if !message.isEmpty { Text(message).foregroundStyle(RecipeStyle.error) }
-            if let total = cart.total { LabeledContent("Товары", value: money(total)) }
-            if let fee = cart.deliveryFee { LabeledContent("Доставка", value: money(fee)) }
+            if cart.total != nil || cart.deliveryFee != nil { summary }
         }
         .font(RecipeStyle.font(14, relativeTo: .subheadline))
         .foregroundStyle(RecipeStyle.ink)
 
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Итого").accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let total = cart.total, let fee = cart.deliveryFee {
+                    Text(money(total + fee)).monospacedDigit()
+                }
+            }
+            .font(RecipeStyle.font(19, relativeTo: .title3, weight: .semibold))
+            Rectangle().fill(RecipeStyle.accentLine).frame(height: 1).accessibilityHidden(true)
+            if let total = cart.total { LabeledContent("Товары", value: money(total)) }
+            if let fee = cart.deliveryFee { LabeledContent("Доставка", value: money(fee)) }
+        }
+        .foregroundStyle(RecipeStyle.accentInk)
+        .padding(15)
+        .modifier(RecipeOutline(surface: RecipeStyle.accentSoft, border: RecipeStyle.accentLine, radius: 16))
     }
 
     private func productCard(_ line: StoreCart.Line, shared: Bool) -> some View {

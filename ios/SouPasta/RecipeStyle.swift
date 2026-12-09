@@ -48,7 +48,7 @@ enum RecipeStyle {
     static let primaryInk = Color(uiColor: uiColor(0x51270f))
 
     static func gradient(for recipe: Recipe) -> LinearGradient {
-        let value = recipe.art ?? recipe.defaultArtwork.gradient
+        let value = recipe.art ?? recipe.defaultGradient
         let colors = value.split(separator: "#").dropFirst().prefix(2).compactMap { component in
             UInt32(component.prefix(6), radix: 16).map { Color(uiColor: uiColor($0)) }
         }

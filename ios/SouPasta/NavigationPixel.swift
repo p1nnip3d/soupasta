@@ -2,7 +2,7 @@ import SwiftUI
 
 struct NavigationPixel: View {
     enum Symbol {
-        case home, recipes, cart, saved, account, history
+        case home, recipes, week, cart, saved, account, history
 
         var pixels: [String] {
             switch self {
@@ -10,6 +10,11 @@ struct NavigationPixel: View {
                 Self.mirror(["......i",".....ia","....iaa","...iaaa","..iaaaa",".iiiiii","...ifff","...ifff","...ifii","...ifia","...ifia","...iiii"])
             case .recipes:
                 Self.mirror([".iiii..","iffffii","ifffffi","ifaaafi","ifffffi","ifaaffi","ifffffi","ifaaafi","ifffffi","iffffii",".iiii.."])
+            case .week:
+                ["...ii......ii...","...ia......ai...","..iiiiiiiiiiii..",".ihffffffffffhi.",
+                 ".ihffffffffffhi.",".iiiiiiiiiiiiii.",".ifhffihffihffi.",".ifhffihffihffi.",
+                 ".iffffiffffiffi.",".iiiiiiiiiiiiii.",".ifaafifaafiffi.",".ifaafifaafiffi.",
+                 ".iffffiffffiffi.",".iffffffffffffi.","..iiiiiiiiiiii.."]
             case .cart:
                 ["..ii............","...ii...........","....i...........","....i.iiiiiiii..",
                  "....i.ifffffi...","....i.iffffffi..",".....iffffffi...","......ifffffi...",

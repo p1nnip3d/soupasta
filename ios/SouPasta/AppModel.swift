@@ -34,8 +34,12 @@ final class AppModel {
     var cart: StoreCart?
     var storeConnected = false
     var storeBusy = false
+    var storeNotice = ""
+    private(set) var storeDeviceOnly = false
+    var storeUsesAccount: Bool { account?.emailVerified == true && !storeDeviceOnly }
 
     private var owner: String { account?.localId ?? "guest" }
+    var settingsOwner: String { owner }
 
     init() {
         settings = read("recipe-settings") ?? RecipeSettings()
@@ -57,9 +61,7 @@ final class AppModel {
             } catch {}
         }
         if session != nil { await syncHistory() }
-        if defaults.bool(forKey: "store-previously-connected"), !storeConnected, !storeBusy {
-            try? await reconnectStore()
-        }
+        await restoreStore()
     }
 
     func saveSettings(_ value: RecipeSettings) {
@@ -70,8 +72,9 @@ final class AppModel {
     var readyRecipes: [Recipe] {
         guard settings.kitchen.allergies.isEmpty else { return [] }
         return Recipe.ideas.filter { recipe in
+            WeeklyEngine.fits(recipe, diet: settings.kitchen.diet ?? .unrestricted) &&
             (settings.maxTime.map { recipe.time <= $0 } ?? true) &&
-            settings.diets.allSatisfy { diet in
+            settings.effectiveDiets.allSatisfy { diet in
                 switch diet {
                 case "vegetarian": recipe.vegetarian == true
                 case "dairyFree": recipe.dairyFree == true
@@ -126,14 +129,32 @@ final class AppModel {
         isGenerating = true
         defer { isGenerating = false }
         let originatingOwner = owner
-        let values = try await api.recipes(request, settings: options, revision: revision, mood: mood)
-        guard !values.isEmpty else { return [] }
+        let terms = RecipeLanguage.terms([request.text, mood?.description ?? "", mood?.answer ?? ""] + request.pantry)
+        let firstAttempt = try await api.recipes(request, settings: options, revision: revision, mood: mood)
+        guard !firstAttempt.isEmpty else { return [] }
+        let dietaryPreference = options.kitchen.diet ?? .unrestricted
+        let suitable: (Recipe) -> Bool = {
+            !$0.hasBrokenText(allowing: terms) && WeeklyEngine.fits($0, diet: dietaryPreference)
+        }
+        var values = firstAttempt.filter(suitable)
+        if values.isEmpty {
+            try Task.checkCancellation()
+            guard originatingOwner == owner else { return [] }
+            let retry = try await api.recipes(request, settings: options, revision: revision, mood: mood)
+            values = retry.filter(suitable)
+            guard !values.isEmpty else {
+                let rejectedByDiet = retry.contains { !WeeklyEngine.fits($0, diet: dietaryPreference) }
+                throw ServiceError(message: rejectedByDiet
+                    ? "Модель не нашла вариант для диеты из «Моей кухни». Попробуй изменить запрос."
+                    : "В инструкции снова появились ошибки. Попробуй чуть иначе описать блюдо.")
+            }
+        }
 
         let id = UUID().uuidString.lowercased()
         let recipes = values.enumerated().map { index, value in
             var result = value
             result.historyID = "generated-\(id)-\(index)"
-            result.art = result.art ?? result.defaultArtwork.gradient
+            result.art = result.art ?? result.defaultGradient
             result.source = result.source ?? "rusapix"
             result.artKey = result.illustrationKey
             result.needsIllustration = result.canLoadIllustration
@@ -180,6 +201,7 @@ final class AppModel {
         accept(current)
         if register { try await firebase.sendVerification(current) }
         await syncHistory()
+        await restoreStore()
     }
 
     func resetPassword(email: String) async throws {
@@ -192,14 +214,21 @@ final class AppModel {
 
     func recheckVerification() async throws -> Bool {
         guard let current = try await validSession(forceRefresh: true) else { return false }
-        if current.account.emailVerified { await syncHistory() }
+        if current.account.emailVerified {
+            await syncHistory()
+            await restoreStore()
+        }
         return current.account.emailVerified
     }
 
     func signOut() {
         session = nil
         Keychain.set(nil, for: refreshKey)
+        clearStoreState()
+        storeNotice = ""
+        storeDeviceOnly = false
         loadLocalHistory()
+        Task { await restoreStore() }
     }
 
     func syncHistory() async {
@@ -232,33 +261,86 @@ final class AppModel {
         }
     }
 
-    func requestSMS(_ phone: String) async throws { try await api.requestSMS(phone) }
+    private var storePreferenceKey: String {
+        if owner == "guest" { return "store-previously-connected" }
+        return "store-previously-connected-" + (storeUsesAccount ? "account-" : "device-") + owner
+    }
+
+    func useDeviceStore(_ deviceOnly: Bool) async {
+        guard account?.emailVerified == true, storeDeviceOnly != deviceOnly, !storeBusy else { return }
+        storeDeviceOnly = deviceOnly
+        defaults.set(deviceOnly, forKey: "store-device-only-" + owner)
+        clearStoreState()
+        storeNotice = ""
+        await restoreStore()
+    }
+
+    private func shopAccess() async throws -> SouPastaAPI.ShopAccess {
+        let currentOwner = owner
+        guard storeUsesAccount else { return .init(owner: currentOwner, bearer: nil) }
+        guard let current = try await validSession(), current.account.localId == currentOwner else {
+            throw CancellationError()
+        }
+        return .init(owner: currentOwner, bearer: current.idToken)
+    }
+
+    private func restoreStore() async {
+        guard !storeConnected, !storeBusy,
+              storeUsesAccount || defaults.bool(forKey: storePreferenceKey) else { return }
+        do { try await reconnectStore(checkLink: true) }
+        catch is CancellationError {}
+        catch { storeNotice = error.localizedDescription }
+    }
+
+    func requestSMS(_ phone: String) async throws {
+        try await api.requestSMS(phone, access: shopAccess())
+    }
 
     func confirmSMS(_ phone: String, code: String) async throws {
-        try await api.confirmSMS(phone, code: code)
+        let access = try await shopAccess()
+        try await api.confirmSMS(phone, code: code, access: access)
+        guard access.owner == owner else { throw CancellationError() }
+        defaults.set(true, forKey: storePreferenceKey)
         try await reconnectStore()
     }
 
-    func reconnectStore() async throws {
+    func reconnectStore(checkLink: Bool = true) async throws {
         guard !storeBusy else { return }
         storeBusy = true
+        storeNotice = ""
         defer { storeBusy = false }
+        let access = try await shopAccess()
         do {
-            addresses = try await api.addresses()
+            if checkLink, access.bearer != nil {
+                let link = try await api.linkStatus(access: access)
+                guard access.owner == owner else { throw CancellationError() }
+                if !link.linked { return }
+                if link.expired {
+                    throw ServiceError(message: "Yerevan City завершил сохранённую сессию. Подтверди номер по SMS.", status: 401)
+                }
+            }
+            let updated = try await api.addresses(access: access)
+            guard access.owner == owner else { throw CancellationError() }
+            addresses = updated
             storeConnected = true
-            defaults.set(true, forKey: "store-previously-connected")
+            defaults.set(true, forKey: storePreferenceKey)
             if !addresses.contains(where: { $0.id == addressID }) {
                 addressID = addresses.first(where: { $0.isDefault == true })?.id ?? addresses.first?.id
             }
         } catch {
-            if (error as? ServiceError)?.status == 401 { clearStoreState() }
+            if access.owner == owner && (error as? ServiceError)?.status == 401 { clearStoreState() }
             throw error
         }
     }
 
-    func disconnectStore() async {
-        await api.resetStore()
-        clearStoreState()
+    func disconnectStore() async throws {
+        let access = try await shopAccess()
+        try await api.resetStore(access: access)
+        if access.owner == owner {
+            defaults.removeObject(forKey: storePreferenceKey)
+            clearStoreState()
+            storeNotice = ""
+        }
     }
 
     func refreshCart() async throws {
@@ -266,7 +348,7 @@ final class AppModel {
         let revision = cartMutation
         let key = cartAssociationsKey(id)
         do {
-            let updated = try await api.cart(address: id)
+            let updated = try await api.cart(address: id, access: shopAccess())
             if storeConnected, id == addressID, revision == cartMutation, key == cartAssociationsKey(id) {
                 cart = updated
                 let ids = Set(updated.items.map(\.id))
@@ -283,7 +365,7 @@ final class AppModel {
         let address = addressID
         do {
             let result = try await api.options(item, in: recipe, scale: Double(servings) / Double(max(1, recipe.servings)),
-                                               allergies: settings.kitchen.allergies, address: address)
+                                               allergies: settings.kitchen.allergies, address: address, access: shopAccess())
             let products = result.products.filter { product in
                 if let available = product.available, available < product.quantity { return false }
                 return address.map { !isUnavailable(product, address: $0) } ?? true
@@ -307,7 +389,7 @@ final class AppModel {
         }
         let key = cartAssociationsKey(address)
         do {
-            try await api.add(product, quantity: quantity, address: address)
+            try await api.add(product, quantity: quantity, address: address, access: shopAccess())
             guard key == cartAssociationsKey(address), storeConnected else { return }
             var stored: [Int: CartAssociation] = read(key) ?? [:]
             var item = stored[product.id] ?? CartAssociation(photo: nil, recipes: [])
@@ -359,7 +441,7 @@ final class AppModel {
             return
         }
         do {
-            let updated = try await api.updateQuantity(current, quantity: quantity, address: address)
+            let updated = try await api.updateQuantity(current, quantity: quantity, address: address, access: shopAccess())
             guard storeConnected, addressID == address, key == cartAssociationsKey(address) else { return }
             cartMutation += 1
             if let updated { cart = updated }
@@ -369,7 +451,7 @@ final class AppModel {
             if error.status == 409, storeConnected, addressID == address, key == cartAssociationsKey(address) {
                 if error.code == "legacy_store_unavailable" {
                     // Older servers remove a line when an increase exceeds stock.
-                    try? await api.setQuantity(line.id, weighted: current.isKilogram, quantity: current.quantity, address: address)
+                    try? await api.setQuantity(line.id, weighted: current.isKilogram, quantity: current.quantity, address: address, access: shopAccess())
                 }
                 cartMutation += 1
                 try? await refreshCart()
@@ -382,7 +464,7 @@ final class AppModel {
         guard storeConnected, let id = addressID else { return }
         let key = cartAssociationsKey(id)
         do {
-            let updated = try await api.remove(line.id, address: id)
+            let updated = try await api.remove(line.id, address: id, access: shopAccess())
             guard key == cartAssociationsKey(id), storeConnected else { return }
             var stored: [Int: CartAssociation] = read(key) ?? [:]
             stored.removeValue(forKey: line.id)
@@ -409,7 +491,6 @@ final class AppModel {
     private func clearStoreState() {
         unavailable = [:]
         storeConnected = false
-        defaults.removeObject(forKey: "store-previously-connected")
         addresses = []
         addressID = nil
         cart = nil
@@ -426,8 +507,14 @@ final class AppModel {
 
     private func accept(_ value: FirebaseClient.Session) {
         let previous = owner
+        let wasVerified = account?.emailVerified == true
         session = value
         Keychain.set(value.refreshToken, for: refreshKey)
+        if owner != previous || wasVerified != value.account.emailVerified {
+            clearStoreState()
+            storeNotice = ""
+            storeDeviceOnly = defaults.bool(forKey: "store-device-only-" + owner)
+        }
         if owner != previous { loadLocalHistory() }
     }
 

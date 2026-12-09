@@ -4,6 +4,14 @@
   classes = {};
   objectVersion = 77;
   objects = {
+    A00000000000000000000020 /* catalog-matching.mjs in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000022 /* catalog-matching.mjs */; };
+    A00000000000000000000021 /* kitchen-preferences.mjs in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000023 /* kitchen-preferences.mjs */; };
+    A00000000000000000000024 /* food-nutrition.mjs in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000026 /* food-nutrition.mjs */; };
+    A00000000000000000000025 /* weekly-menu.mjs in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000027 /* weekly-menu.mjs */; };
+    A00000000000000000000022 /* catalog-matching.mjs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "catalog-matching.mjs"; path = "../catalog-matching.mjs"; sourceTree = SOURCE_ROOT; };
+    A00000000000000000000023 /* kitchen-preferences.mjs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "kitchen-preferences.mjs"; path = "../kitchen-preferences.mjs"; sourceTree = SOURCE_ROOT; };
+    A00000000000000000000026 /* food-nutrition.mjs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "food-nutrition.mjs"; path = "../food-nutrition.mjs"; sourceTree = SOURCE_ROOT; };
+    A00000000000000000000027 /* weekly-menu.mjs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "weekly-menu.mjs"; path = "../weekly-menu.mjs"; sourceTree = SOURCE_ROOT; };
     A00000000000000000000001 = {
       isa = PBXProject;
       attributes = { LastSwiftUpdateCheck = 2720; LastUpgradeCheck = 2720; };
@@ -19,7 +27,7 @@
       targets = (A00000000000000000000005);
     };
     A00000000000000000000002 = {
-      isa = PBXGroup; children = (A00000000000000000000003, A00000000000000000000004); sourceTree = "<group>";
+      isa = PBXGroup; children = (A00000000000000000000003, A00000000000000000000022, A00000000000000000000023, A00000000000000000000026, A00000000000000000000027, A00000000000000000000004); sourceTree = "<group>";
     };
     A00000000000000000000003 = {
       isa = PBXFileSystemSynchronizedRootGroup; path = SouPasta; sourceTree = "<group>";
@@ -44,7 +52,7 @@
     };
     A00000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A00000000000000000000008 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-    A0000000000000000000000F = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    A0000000000000000000000F = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000020, A00000000000000000000021, A00000000000000000000024, A00000000000000000000025); runOnlyForDeploymentPostprocessing = 0; };
     A00000000000000000000009 = {
       isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000B, A0000000000000000000000C); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
     };

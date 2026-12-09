@@ -140,14 +140,18 @@ private struct RecipeCover: View {
                         Image(uiImage: illustration)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 100, height: 100)
+                            .frame(width: 120, height: 120)
                             .clipShape(.rect(cornerRadius: 13))
-                    } else {
+                    } else if recipe.illustrationKey != "plate" {
                         Image(imageName)
                             .resizable()
                             .interpolation(.none)
                             .scaledToFit()
-                            .frame(width: expanded ? 100 : 112, height: expanded ? 100 : 112)
+                            .frame(width: expanded ? 120 : 126, height: expanded ? 120 : 126)
+                    } else {
+                        Image("RecipePot")
+                            .resizable().interpolation(.none).scaledToFit()
+                            .frame(width: 58, height: 58)
                     }
                 }
                 .shadow(color: .black.opacity(0.12), radius: 3, y: 3)
@@ -294,6 +298,10 @@ struct RecipeView: View {
     var openRecipe: (Recipe) -> Void
     @State private var servings = 2
     @State private var illustration: UIImage?
+    @State private var estimate: RecipeCostEstimate?
+    @State private var nutrients: RecipeNutrition?
+
+    private var portionRange: ClosedRange<Int> { 1...max(8,recipe.servings) }
 
     private var request: RecipeRequest? {
         model.history.first { entry in entry.recipes.contains { $0.id == recipe.id } }?.request
@@ -306,20 +314,27 @@ struct RecipeView: View {
                 VStack(alignment: .leading, spacing: 19) {
                     introduction
                     portions
+                    if let nutrients { nutritionCard(nutrients) }
+                    if let estimate { priceEstimate(estimate) }
                     ingredients
-                    if let steps = recipe.prepSteps, !steps.isEmpty {
-                        instructions("Подготовка продуктов", steps: steps)
+                    if recipe.isGenerated && recipe.hasBrokenInstructions {
+                        RecipeHeading(title: "Как приготовить")
+                    } else {
+                        if let steps = recipe.prepSteps, !steps.isEmpty {
+                            instructions("Подготовка продуктов", steps: steps)
+                        }
+                        instructions("Как приготовить", steps: recipe.steps)
                     }
-                    instructions("Как приготовить", steps: recipe.steps)
                     RecipeFeedbackPanel(recipe: recipe, servings: servings, openRecipe: openRecipe)
                     RecipeCartPanel(recipe: recipe, servings: servings, pantry: request?.kind == .pantry ? request?.pantry ?? [] : [],
-                                    signIn: connectStore, openRecipe: openRecipe)
+                                    signIn: connectStore, openRecipe: openRecipe, reportCost: { estimate = $0 })
                 }
                 .padding(.horizontal, 19)
                 .padding(.top, 23)
                 .padding(.bottom, 24)
             }
             .modifier(RecipeOutline(radius: 17))
+            .padding(.bottom, 20)
             .modifier(RecipePageMargins())
         }
         .background(RecipeStyle.paper)
@@ -329,9 +344,10 @@ struct RecipeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { FavoriteRecipeButton(recipe: recipe, onCover: false) }
         }
-        .onAppear { servings = min(8, max(1, recipe.servings)) }
+        .onAppear { servings = max(1, recipe.servings) }
         .task(id: recipe.id) {
             illustration = nil
+            nutrients = WeeklyEngine.nutrition(recipe)
             let data = await model.illustration(for: recipe)
             if !Task.isCancelled { illustration = data.flatMap { UIImage(data: $0) } }
         }
@@ -391,6 +407,52 @@ struct RecipeView: View {
         }
     }
 
+    private func nutritionCard(_ value: RecipeNutrition) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("КБЖУ на порцию").fontWeight(.semibold)
+            Text(value.line()).monospacedDigit()
+            if let count = value.missing, count > 0, let matched = value.matched {
+                Text("Учтено \(matched) из \(matched + count) ингредиентов.")
+                    .font(RecipeStyle.font(12)).foregroundStyle(RecipeStyle.muted)
+            } else {
+                Text("Примерно, по весу ингредиентов.")
+                    .font(RecipeStyle.font(12)).foregroundStyle(RecipeStyle.muted)
+            }
+        }
+        .font(RecipeStyle.font(14))
+        .foregroundStyle(RecipeStyle.ink)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .modifier(RecipeOutline(surface: RecipeStyle.panel, radius: 16))
+    }
+
+    private func priceEstimate(_ estimate: RecipeCostEstimate) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Примерная стоимость").fontWeight(.semibold)
+                    Spacer(minLength: 12)
+                    if let amount = estimate.amount { estimateAmount(amount) }
+                }
+                VStack(alignment: .leading) {
+                    Text("Примерная стоимость").fontWeight(.semibold)
+                    if let amount = estimate.amount { estimateAmount(amount) }
+                }
+            }
+            Text(estimate.note).font(RecipeStyle.font(12, relativeTo: .footnote))
+        }
+        .font(RecipeStyle.font(14))
+        .foregroundStyle(RecipeStyle.accentInk)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .modifier(RecipeOutline(surface: RecipeStyle.accentSoft, border: RecipeStyle.accentLine, radius: 16))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func estimateAmount(_ amount: Double) -> some View {
+        Text((amount > 0 ? "≈ " : "") + money(amount)).fontWeight(.bold).monospacedDigit()
+    }
+
     private func portionButton(_ change: Int) -> some View {
         Button {
             servings += change
@@ -402,8 +464,8 @@ struct RecipeView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(RecipeStyle.accentInk)
-        .disabled(!(1...8).contains(servings + change))
-        .opacity((1...8).contains(servings + change) ? 1 : 0.4)
+        .disabled(!portionRange.contains(servings + change))
+        .opacity(portionRange.contains(servings + change) ? 1 : 0.4)
         .accessibilityLabel(change < 0 ? "Меньше порций" : "Больше порций")
     }
 

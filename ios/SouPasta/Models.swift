@@ -37,39 +37,46 @@ struct Recipe: Codable, Hashable, Identifiable {
     var categoryLine: String { category.contains(" · ") ? category : "\(category) · \(time) МИНУТ" }
     var isGenerated: Bool { ["gemini", "openrouter", "groq", "rusapix"].contains(source ?? "") }
 
-    var defaultArtwork: (key: String, gradient: String) {
+    var defaultGradient: String {
         switch categoryName {
-        case "ЗАВТРАК": ("pancakes", "linear-gradient(135deg,#f2d590,#e9b36e)")
-        case "ОБЕД": ("salad", "linear-gradient(135deg,#d6e1bc,#a8c59d)")
-        case "ДЕСЕРТ": ("cake", "linear-gradient(135deg,#f3c4cf,#efb18f)")
-        case "ПЕРЕКУС": ("sandwich", "linear-gradient(135deg,#d9c69e,#a9c393)")
-        default: ("dinner", "linear-gradient(135deg,#f6d697,#f5b98d)")
+        case "ЗАВТРАК": "linear-gradient(135deg,#f2d590,#e9b36e)"
+        case "ОБЕД": "linear-gradient(135deg,#d6e1bc,#a8c59d)"
+        case "ДЕСЕРТ": "linear-gradient(135deg,#f3c4cf,#efb18f)"
+        case "ПЕРЕКУС": "linear-gradient(135deg,#d9c69e,#a9c393)"
+        default: "linear-gradient(135deg,#f6d697,#f5b98d)"
         }
     }
 
-    var illustrationKey: String {
-        if let artKey { return artKey }
-        let name = title.lowercased().replacingOccurrences(of: "ё", with: "е")
-        let pasta = name.range(of: "паст[ауы]|спагетти|макарон|феттуч|пенне|лингвин", options: .regularExpression) != nil
-            && name.range(of: "томатн[а-я]* паст|арахисов[а-я]* паст", options: .regularExpression) == nil
-        if pasta && (name.contains("лосос") || name.contains("семг")) { return "salmon-pasta" }
+    static func artworkKey(for title: String) -> String {
+        let name = title.lowercased().replacingOccurrences(of: "ё", with: "е").trimmed
+        let base = name.components(separatedBy: .whitespaces)
+        let divider = base.firstIndex { ["из", "с", "со", "в", "под"].contains($0) } ?? base.count
+        let main = base.prefix(divider).joined(separator: " ")
         let matches = [
-            ("рамен", "ramen"), ("омлет|яичниц", "omelet"), ("кесадил", "quesadilla"),
-            ("олад[ььи]|панкейк|блин", "pancakes"), ("карри", "curry"), ("суп|борщ", "soup"),
-            ("салат", "salad"), ("сэндвич|бутерброд|тост", "sandwich"), ("торт|пирожн", "cake"),
-            ("греч", "buckwheat"), ("лосос|семг|форел", "salmon")
+            (#"(?:^|\s)(?:смузи|smoothie)(?=\s|$|[,.:])"#, "smoothie"),
+            (#"(?:^|\s)(?:салат[а-я]*|оливье|винегрет[а-я]*)(?= |$)"#, "salad"),
+            (#"(?:^|\s)ленив[а-я]* вареник[а-я]*(?= |$)"#, "vareniki"),
+            (#"(?:^|\s)(?:овсянк[а-я]*|каша)(?= |$)"#, "porridge"),
+            (#"(?:^|\s)(?:пельмен[а-я]*|pelmeni|պելմենի)(?= |$)"#, "pelmeni"),
+            ("^(?:сэндвич|сендвич|бутерброд|тост|гренк)", "sandwich"),
+            ("^(?:торт|кекс|чизкейк|пирожн|маффин)", "cake"),
+            ("рамен", "ramen"), (#"(?:^|[\s-])(?:суп(?:\s|$|-)|борщ|бульон|щи(?:\s|$)|солянк|окрошк|уха(?:\s|$))"#, "soup"),
+            ("^(?:омлет|яичниц)", "omelet"), ("кесадил", "quesadilla"),
+            (#"(?:^|\s)(?:олад|панкейк|блин)"#, "pancakes"), ("карри", "curry"),
+            ("^(?:греч|гречнев)", "buckwheat"), ("^(?:рис|ризотто|плов)", "rice"),
         ]
-        return matches.first { name.range(of: $0.0, options: .regularExpression) != nil }?.1
-            ?? (pasta ? "pasta" : defaultArtwork.key)
+        if let key = matches.first(where: { main.range(of: $0.0, options: .regularExpression) != nil })?.1 { return key }
+        if main.range(of: #"(?:^|\s)(?:паста|спагетти|макарон[а-я]*|феттуч[а-я]*|пенне|лингвин[а-я]*)(?= |$)"#, options: .regularExpression) != nil,
+           main.range(of: "томатн[а-я]* паст|арахисов[а-я]* паст", options: .regularExpression) == nil {
+            return name.contains("лосос") || name.contains("семг") ? "salmon-pasta" : "pasta"
+        }
+        if main.range(of: #"(?:^|\s)(?:лосос[а-я]*|семг[а-я]*|форел[а-я]*|salmon)(?= |$)"#, options: .regularExpression) != nil { return "salmon" }
+        if main.range(of: #"(?:^|\s)(?:курица|цыпленок)(?= |$)"#, options: .regularExpression) != nil { return "chicken" }
+        return Self.ideas.first { $0.title.lowercased() == title.lowercased() }?.artKey ?? "plate"
     }
 
-    var canLoadIllustration: Bool {
-        if let needsIllustration { return needsIllustration }
-        if !isGenerated { return false }
-        let name = title.lowercased().replacingOccurrences(of: "ё", with: "е").trimmed
-        if Self.ideas.contains(where: { $0.title.lowercased().replacingOccurrences(of: "ё", with: "е") == name }) { return false }
-        return name.range(of: "^(?:рамен(?: |$)|(?:паста|спагетти|феттучини|пенне) с (?:лососем|семгой)(?: в сливочном соусе)?$)", options: .regularExpression) == nil
-    }
+    var illustrationKey: String { id.hasPrefix("week-") ? (artKey ?? "plate") : Self.artworkKey(for: title) }
+    var canLoadIllustration: Bool { isGenerated && illustrationKey == "plate" }
 
     enum CodingKeys: String, CodingKey {
         case historyID = "id"
@@ -112,10 +119,36 @@ struct RecipeSettings: Codable {
     var recipeVibe = Vibe()
     var kitchen = Kitchen()
 
-    struct Kitchen: Codable {
+    enum Diet: String, Codable, CaseIterable, Identifiable {
+        case unrestricted, vegetarian, pescatarian, vegan, dairyFree, glutenFree
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .unrestricted: "Без ограничений"
+            case .vegetarian: "Без мяса и рыбы"
+            case .pescatarian: "Рыба и морепродукты, без мяса"
+            case .vegan: "Растительная"
+            case .dairyFree: "Без молочного"
+            case .glutenFree: "Без глютена"
+            }
+        }
+        var flags: [String] {
+            switch self {
+            case .unrestricted, .pescatarian: []
+            case .vegan: ["vegetarian","dairyFree"]
+            default: [rawValue]
+            }
+        }
+    }
+
+    struct Kitchen: Codable, Equatable {
         var equipment: [String] = []
         var allergies: [String] = []
+        var diet: Diet?
+        var calories: Int?
     }
+
+    var effectiveDiets: [String] { Array(Set(diets + (kitchen.diet?.flags ?? []))).sorted() }
 
     var hasVibeChanges: Bool {
         servings != 2 || maxTime != nil || !diets.isEmpty || recipeVibe.budget != .balanced || recipeVibe.effort != .balanced

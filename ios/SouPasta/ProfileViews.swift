@@ -209,6 +209,8 @@ struct KitchenView: View {
     @State private var equipment = ""
     @State private var allergies = ""
     @State private var message = ""
+    @State private var diet = RecipeSettings.Diet.unrestricted
+    @State private var calories: Int?
 
     var body: some View {
         Form {
@@ -232,6 +234,17 @@ struct KitchenView: View {
                 Text("Перечисли через запятую. Проверяй состав и следы аллергенов на упаковке.")
             }
             .listRowBackground(RecipeStyle.surface)
+            Section("Предпочтения в питании") {
+                Picker("Диета", selection: $diet) {
+                    ForEach(RecipeSettings.Diet.allCases) { diet in
+                        Text(diet.title).tag(diet)
+                    }
+                }
+                TextField("Ккал в день", value: $calories, format: .number.grouping(.never))
+                    .keyboardType(.numberPad)
+                    .accessibilityLabel("Цель калорий на человека в день, необязательно")
+            }
+            .listRowBackground(RecipeStyle.surface)
             Section {
                 Button("Сохранить", action: save)
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
@@ -249,11 +262,18 @@ struct KitchenView: View {
         .onAppear {
             equipment = model.settings.kitchen.equipment.joined(separator: ", ")
             allergies = model.settings.kitchen.allergies.joined(separator: ", ")
+            diet = model.settings.kitchen.diet ?? .unrestricted
+            calories = model.settings.kitchen.calories
         }
     }
 
     private func save() {
-        let values = RecipeSettings.Kitchen(equipment: equipment.ingredientList, allergies: allergies.ingredientList)
+        if let calories, !(1000...6000).contains(calories) {
+            message = "Укажи от 1 000 до 6 000 ккал или оставь поле пустым."
+            return
+        }
+        let values = RecipeSettings.Kitchen(equipment: equipment.ingredientList, allergies: allergies.ingredientList,
+                                            diet: diet == .unrestricted ? nil : diet, calories: calories)
         guard values.equipment.count <= 12, values.allergies.count <= 12,
               (values.equipment + values.allergies).allSatisfy({ $0.count <= 48 }) else {
             message = "До 12 названий на поле и до 48 символов на название."

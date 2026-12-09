@@ -304,6 +304,43 @@ function fishPurchaseRule(name) {
   }
   return null;
 }
+const preparedFoodFamilies = [
+  [/^(?:пельмен[а-я]*|pelmeni|պելմենի)$/u, ['пельмени', 'պելմենի']],
+  [/^(?:вареник[а-я]*|vareniki|վարենիկ[ա-ֆ]*)$/u, ['вареники', 'վարենիկի']],
+  [/^(?:хинкал[а-я]*|khinkali|խինկալի)$/u, ['хинкали', 'խինկալի']],
+  [/^(?:манты|мантов|мантыш[а-я]*|mant[yi]|մանթի)$/u, ['манты', 'մանթի']],
+  [/^(?:наггетс[а-я]*|nuggets?|նագետս[ա-ֆ]*)$/u, ['наггетсы', 'nuggets']],
+  [/^(?:сырник[а-я]*|syrniki|սիրնիկ[ա-ֆ]*)$/u, ['сырники', 'syrniki']],
+];
+const purchaseDescriptions = /^(?:заморож[а-я]*|свежеморож[а-я]*|готов[а-я]*|полуфабрикат[а-я]*|(?:зам|с м)|frozen|ready to cook|սառեցված|կիսաֆաբրիկատ)$/u;
+const fillingPatterns = [
+  [/говя|гов(?: |$)|теля|тел(?: |$)|ангус|beef|veal|տավար|հորթ/u, /говя|гов(?: |$)|теля|тел(?: |$)|ангус|beef|veal|տավար|հորթ/u],
+  [/курин|куриц|chicken|հավի/u, /курин|куриц|кур(?: |$)|chicken|հավի/u],
+  [/свин|pork|խոզ/u, /свин|pork|խոզ/u],
+  [/картош|картофел|potato|կարտոֆիլ/u, /картош|картофел|potato|կարտոֆիլ/u],
+  [/творог|творож|cottage cheese|կաթնաշոռ/u, /творог|творож|cottage cheese|կաթնաշոռ/u],
+  [/вишн|cherr|բալ/u, /вишн|cherr|բալ/u],
+];
+function preparedFoodRule(name) {
+  const words = name.split(' ');
+  const family = preparedFoodFamilies.find(([match]) => words.some(word => match.test(word)));
+  if (!family) return null;
+  const [match, queries] = family;
+  const term = new RegExp(match.source.slice(1, -1), 'u');
+  const withoutDescription = name.replace(/(?:^| )глубокой заморозки(?= |$)/u, ' ').split(' ').filter(word => word && !purchaseDescriptions.test(word));
+  const kind = withoutDescription.find(word => match.test(word));
+  const tokens = withoutDescription.filter(word => word !== kind && !isNeutralCatalogWord(word));
+  const required = fillingPatterns.filter(([pattern]) => pattern.test(name)).map(([, qualifier]) => qualifier);
+  const knownFilling = word => fillingPatterns.some(([pattern]) => pattern.test(word)) || /^(?:начинк[а-я]*|мяс[а-я]*)$/u.test(word);
+  const essential = tokens.filter(word => !knownFilling(word)).map(catalogWordStem);
+  return {
+    queries: [...new Set([...(tokens.length ? [withoutDescription.join(' ')] : []), ...queries])],
+    match: new RegExp('^(?:(?:заморож[а-я]*|зам|готов[а-я]*|frozen|սառեցված) )*(?:' + term.source + ')(?= |$)', 'u'),
+    exclude: /(?:^| )(?:мука|корж[а-я]*|смес[ьи]|паниров[а-я]*|тесто|соус|приправа|форма|flour|mix|dough|sauce|seasoning)(?= |$)|для лепки/u,
+    qualifier: required.length ? new RegExp(required.map(pattern => '(?=.*(?:' + pattern.source + '))').join(''), 'u') : null,
+    terms: essential,
+  };
+}
 function storeSearchCriteria(item, recipeTitle = '') {
   const name = catalogText(item.name);
   const withoutPercent = catalogText(item.name.replace(/\d+(?:[,.]\d+)?\s*%/gu, ''));
@@ -316,7 +353,7 @@ function storeSearchCriteria(item, recipeTitle = '') {
     match: /(?:^| )(?:чан рамен|chan ramyon|չան ռամյոն)(?= |$)/u,
     exclude: /(?!)/u,
   } : null;
-  const rule = chanRamenRule || fishPurchaseRule(withoutPercent) || productRules.find(rule => rule.ingredient.test(baseName));
+  const rule = chanRamenRule || fishPurchaseRule(withoutPercent) || productRules.find(rule => rule.ingredient.test(baseName)) || preparedFoodRule(baseName);
   const words = baseName.split(' ').filter(word => /\p{L}{2}/u.test(word) && !/^(?:и|или|для|со|из|с|в|на|по)$/u.test(word) && !neutralCatalogWords.test(word));
   const fat = /\d+(?:[,.]\d+)?\s*%/u.exec(item.name)?.[0].replace(/\s/g, '').replace(',', '.');
   const excluded = unrelatedProductTypes.filter(pattern => !pattern.test(name));
@@ -375,7 +412,11 @@ function matchesStoreIngredient(product, {rule, fat, excluded, terms}) {
   // A different translation may still expose a conflicting product type above.
   const title = rawNames[0];
   if (!title) return false;
-  if (rule) return rule.match.test(catalogProductIdentity(title, terms).join(' '));
+  if (rule) {
+    const identity = catalogProductIdentity(title, terms);
+    if (rule.terms?.some(term => !identity.some(word => catalogWordStem(word) === term))) return false;
+    return rule.match.test(identity.join(' '));
+  }
   return matchesProductIdentity(title, terms);
 }
 
@@ -451,15 +492,35 @@ function rankStoreProductsForIngredient(alternatives, products, wanted, allergie
       || storePurchaseCost(a, a.purchaseQuantity) - storePurchaseCost(b, b.purchaseQuantity));
 }
 
-async function findProductOptions(item, recipeTitle, scale, allergies, search, signal, isAvailable = () => true) {
+function prepareStoreLookup(item, recipeTitle, scale, allergies) {
   const alternatives = storeSearchAlternatives(item, recipeTitle);
-  const queries = new Set(alternatives.flatMap(option => option.queries));
+  const blocked = Boolean(matchingAllergy(allergies, [item.name]));
+  const queries = blocked ? [] : [...new Set(alternatives.flatMap(option => option.queries))];
   const wanted = storeMeasure(item.unit, item.amount * scale);
+  return {
+    queries,
+    hint: blocked ? 'В ингредиенте есть совпадение с аллергией в настройках.' : '',
+    rank(products, isAvailable = () => true) {
+      if (blocked) return [];
+      return rankStoreProductsForIngredient(alternatives, products, wanted, allergies).filter(product => {
+        const available = product.isKilogram ? product.stockDetails?.availableWeight : product.stockDetails?.availableCount;
+        return product.isMissing !== true && (available == null || Number(available) >= product.purchaseQuantity)
+          && isAvailable(product);
+      });
+    },
+    enough(matches) {
+      return alternatives.length === 1 && matches.filter(product => product.knownQuantity).length >= 3;
+    },
+  };
+}
+
+async function findProductOptions(item, recipeTitle, scale, allergies, search, signal, isAvailable = () => true) {
+  const lookup = prepareStoreLookup(item, recipeTitle, scale, allergies);
   const candidates = new Map();
   let matches = [];
   let searchError;
   const searchedQueries = [];
-  for (const query of queries) {
+  for (const query of lookup.queries) {
     for (let page = 1; page <= 2 && !signal.aborted; page += 1) {
       try {
         const result = await search(query, page);
@@ -474,13 +535,8 @@ async function findProductOptions(item, recipeTitle, scale, allergies, search, s
         break;
       }
     }
-    matches = rankStoreProductsForIngredient(alternatives, [...candidates.values()], wanted, allergies)
-      .filter(product => {
-        const available = product.isKilogram ? product.stockDetails?.availableWeight : product.stockDetails?.availableCount;
-        return product.isMissing !== true && (available == null || Number(available) >= product.purchaseQuantity)
-          && isAvailable(product);
-      });
-    if (signal.aborted || (alternatives.length === 1 && matches.filter(product => product.knownQuantity).length >= 3)) break;
+    matches = lookup.rank([...candidates.values()], isAvailable);
+    if (signal.aborted || lookup.enough(matches)) break;
   }
   return [storeIngredientKey(item), matches.slice(0, 3), {
     queries:searchedQueries,
@@ -490,4 +546,4 @@ async function findProductOptions(item, recipeTitle, scale, allergies, search, s
   }];
 }
 
-export {catalogText, storeIngredientKey, storeProductHint, storeMinimum, storeStep, roundPurchaseQuantity, storePurchaseCost, findProductOptions};
+export {catalogText, storeIngredientKey, storeProductHint, storeMinimum, storeStep, roundPurchaseQuantity, storePurchaseCost, findProductOptions, prepareStoreLookup};

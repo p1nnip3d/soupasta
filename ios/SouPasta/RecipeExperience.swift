@@ -24,8 +24,9 @@ extension Recipe {
     }
 
     var cookingTips: [String] {
+        let allowed = RecipeLanguage.terms([title] + ingredients.map(\.name))
         let provided = (tips ?? []).filter { tip in
-            !tip.trimmed.isEmpty &&
+            !tip.trimmed.isEmpty && !RecipeLanguage.broken(tip, allowing: allowed) &&
             tip.lowercased().range(of: "(?:отмерь|подготовь) (?:все )?ингредиенты до начала", options: .regularExpression) == nil
         }
         if !provided.isEmpty { return provided }
@@ -72,7 +73,17 @@ struct RecipeFeedbackPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 17) {
             let tips = recipe.cookingTips
-            if !tips.isEmpty {
+            if recipe.isGenerated && recipe.hasBrokenInstructions {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("В шагах этого рецепта есть ошибки.").foregroundStyle(RecipeStyle.muted)
+                    Button(working ? "Переписываю…" : "Переписать шаги") {
+                        Task { await revise("Перепиши шаги целиком на грамотном русском. Сохрани ингредиенты.") }
+                    }
+                    .buttonStyle(StoreButtonStyle(prominent: true))
+                    .disabled(model.isGenerating || working)
+                    if !status.isEmpty { Text(status).foregroundStyle(RecipeStyle.error) }
+                }
+            } else if !tips.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Чтобы получилось", systemImage: "lightbulb")
                         .font(RecipeStyle.font(16, relativeTo: .headline, weight: .semibold))
@@ -140,12 +151,12 @@ struct RecipeFeedbackPanel: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func revise() async {
+    private func revise(_ instruction: String? = nil) async {
         working = true
         status = ""
         defer { working = false }
         do {
-            if let result = try await model.revise(recipe, change: change.trimmed, servings: servings) {
+            if let result = try await model.revise(recipe, change: instruction ?? change.trimmed, servings: servings) {
                 change = ""
                 openRecipe(result)
             } else if !Task.isCancelled {

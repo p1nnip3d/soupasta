@@ -47,12 +47,13 @@ enum Route: Hashable {
 
 struct RootView: View {
     private enum Section: CaseIterable {
-        case home, recipes, cart, saved
+        case home, recipes, week, cart, saved
 
         var title: String {
             switch self {
             case .home: "Главная"
             case .recipes: "Рецепты"
+            case .week: "Меню"
             case .cart: "Корзина"
             case .saved: "Сохранённое"
             }
@@ -62,6 +63,7 @@ struct RootView: View {
             switch self {
             case .home: .home
             case .recipes: .recipes
+            case .week: .week
             case .cart: .cart
             case .saved: .saved
             }
@@ -78,6 +80,7 @@ struct RootView: View {
     @State private var selection = Section.home
     @State private var home: [Route] = []
     @State private var recipes: [Route] = []
+    @State private var week: [Route] = []
     @State private var cart: [Route] = []
     @State private var saved: [Route] = []
     @State private var profile = false
@@ -119,10 +122,15 @@ struct RootView: View {
             }
             Tab("Рецепты", image: "NavRecipes", value: .recipes) {
                 stack($recipes) {
-                    RecipesView(title: "Вкусные идеи", recipes: model.settings.kitchen.allergies.isEmpty ? Recipe.ideas : [],
+                    RecipesView(title: "Вкусные идеи", recipes: model.readyRecipes,
                                 emptyTitle: "Подбери рецепт под себя",
                                 emptyCopy: "Твои аллергии будут учтены при генерации с главной.",
                                 showsToday: true)
+                }
+            }
+            Tab("Меню", systemImage: "calendar", value: .week) {
+                stack($week) {
+                    WeeklyMenuView { week.append(.recipe($0)) }
                 }
             }
             Tab("Корзина", image: "NavCart", value: .cart) {
@@ -224,8 +232,11 @@ struct RootView: View {
         let active = selection == section
         let highlighted = dockDrag.map { dockSection(slotWidth: dockSlotWidth(in: dockWidth), translation: $0) == section } ?? active
         return Button {
-            guard !active, dockDrag == nil else { return }
-            withAnimation(dockAnimation) { selection = section }
+            guard dockDrag == nil else { return }
+            withAnimation(dockAnimation) {
+                if active { returnToSection(section) }
+                else { selection = section }
+            }
         } label: {
             VStack(spacing: 3) {
                 NavigationPixel(symbol: section.icon, selected: highlighted, size: 23)
@@ -253,6 +264,20 @@ struct RootView: View {
         .buttonStyle(DockPressStyle())
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityValue(section == .cart ? (model.cart?.items.count ?? 0).formatted() + " поз." : "")
+    }
+
+    private func returnToSection(_ section: Section) {
+        let path: Binding<[Route]>
+        switch section {
+        case .home: path = $home
+        case .recipes: path = $recipes
+        case .week: path = $week
+        case .cart: path = $cart
+        case .saved: path = $saved
+        }
+        if case .recipe? = path.wrappedValue.last {
+            while case .recipe? = path.wrappedValue.last { path.wrappedValue.removeLast() }
+        } else { path.wrappedValue.removeAll() }
     }
 
     private func stack<Content: View>(_ path: Binding<[Route]>, @ViewBuilder content: () -> Content) -> some View {
@@ -322,12 +347,47 @@ struct HomeView: View {
     @State private var moodOpen = false
     @State private var moodWorking = false
     @State private var submitting = false
+    @State private var typedExample: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let illustration: String
     var openRecipe: (Recipe) -> Void
 
     private var input: Binding<String> { mode == .dish ? $dish : $pantry }
-    private var placeholder: String { mode == .dish ? "Например, паста с лососем" : "Например, яйца, помидоры, сыр" }
+    private var promptExamples: [String] {
+        mode == .dish ? ["паста с лососем", "грибной суп", "банановые оладьи", "карри с нутом"]
+                      : ["яйца, помидоры, сыр", "нут, морковь, рис", "банан, овсянка, молоко"]
+    }
+    private var animateExample: Bool { !editing && !cooking && !reduceMotion && input.wrappedValue.isEmpty }
+    private var placeholder: String {
+        "Например, " + (animateExample ? typedExample ?? promptExamples[0] : promptExamples[0])
+    }
+
+    private func typeExamples() async {
+        typedExample = nil
+        guard animateExample else { return }
+        let examples = promptExamples
+        let haptic = UISelectionFeedbackGenerator()
+        haptic.prepare()
+        do {
+            while !Task.isCancelled {
+                for example in examples {
+                    try Task.checkCancellation()
+                    typedExample = ""
+                    for letter in example {
+                        try await Task.sleep(for: .milliseconds(65))
+                        typedExample?.append(letter)
+                        if UIApplication.shared.applicationState == .active {
+                            haptic.selectionChanged()
+                            haptic.prepare()
+                        }
+                    }
+                    try await Task.sleep(for: .milliseconds(1900))
+                }
+            }
+        } catch is CancellationError {
+            // The user can edit immediately or switch modes while the hint is animating.
+        } catch { }
+    }
     private var cooking: Bool { submitting || moodWorking || model.isGenerating }
     private var modeAnimation: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.24) }
 
@@ -402,10 +462,12 @@ struct HomeView: View {
             ZStack {
                 if cooking {
                     RecipeCookingView().transition(.opacity)
+                } else if reduceMotion {
+                    heroImage
                 } else {
-                    Image(illustration)
-                        .resizable().interpolation(.none).scaledToFit()
-                        .transition(.opacity)
+                    heroImage.phaseAnimator([false, true]) { content, raised in
+                        content.offset(y: raised ? -4 : 2)
+                    } animation: { _ in .easeInOut(duration: 2.4) }
                 }
             }
             .frame(width: 82, height: 82)
@@ -421,6 +483,12 @@ struct HomeView: View {
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var heroImage: some View {
+        Image(illustration)
+            .resizable().interpolation(.none).scaledToFit()
+            .transition(.opacity)
     }
 
     private var modeSelector: some View {
@@ -491,6 +559,7 @@ struct HomeView: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(RecipeOutline(border: editing ? RecipeStyle.accentLine : RecipeStyle.purchaseLine, radius: 24))
+                .task(id: animateExample ? mode.rawValue : "paused") { await typeExamples() }
             ViewThatFits(in: .horizontal) {
                 HStack { vibeButton; Spacer(); generateButton }
                 VStack(alignment: .leading, spacing: 12) { vibeButton; generateButton }

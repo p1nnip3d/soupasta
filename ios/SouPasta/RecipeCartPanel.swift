@@ -1,5 +1,10 @@
 import SwiftUI
 
+struct RecipeCostEstimate: Equatable {
+    var amount: Double?
+    let note: String
+}
+
 struct RecipeCartPanel: View {
     private enum Lookup {
         case results(SouPastaAPI.Options)
@@ -33,6 +38,7 @@ struct RecipeCartPanel: View {
     let pantry: [String]
     let signIn: () -> Void
     let openRecipe: (Recipe) -> Void
+    let reportCost: (RecipeCostEstimate) -> Void
 
     @State private var catalogContext: CatalogContext?
     @State private var lookups: [Int: Lookup] = [:]
@@ -69,6 +75,25 @@ struct RecipeCartPanel: View {
             }
         }
         return items
+    }
+
+    private var costEstimate: RecipeCostEstimate {
+        let items = shoppingItems
+        guard !items.isEmpty else { return .init(amount: 0, note: "Все продукты уже есть.") }
+        guard model.storeConnected else { return .init(note: "Подключи Yerevan City, чтобы увидеть цены.") }
+        guard context.address != nil else { return .init(note: "Выбери адрес доставки, чтобы увидеть цены.") }
+        guard catalogContext == context, lookups.count == items.count else {
+            return .init(note: "Проверяю цены по выбранному адресу…")
+        }
+        let prices = items.indices.compactMap { index in
+            lookups[index]?.products.filter(\.knownQuantity)
+                .map { $0.cost($0.quantity) }.filter { $0.isFinite && $0 > 0 }.min()
+        }
+        guard !prices.isEmpty else { return .init(note: "Для этого адреса пока нет подходящих товаров с известным количеством.") }
+        let note = prices.count == items.count
+            ? "Стоимость упаковок и весовых товаров, без доставки."
+            : "Только \(prices.count) из \(items.count) позиций, без доставки."
+        return .init(amount: prices.reduce(0, +), note: note)
     }
 
     private func normalizedName(_ value: String) -> String {
@@ -111,6 +136,7 @@ struct RecipeCartPanel: View {
         .padding(15)
         .modifier(RecipeOutline(surface: RecipeStyle.purchase, border: RecipeStyle.purchaseLine, radius: 17))
         .task(id: search) { await load(search.context) }
+        .onChange(of: costEstimate, initial: true) { _, value in reportCost(value) }
     }
 
     private var connectedStore: some View {
