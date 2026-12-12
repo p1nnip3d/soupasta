@@ -100,12 +100,12 @@ export function mountWeeklyMenu(section, {getKitchen,getOwner,getRecipes,getRati
           <label>Бюджет на неделю, ֏ <input name="weeklyBudget" type="number" min="1" max="10000000" inputmode="numeric" value="${settings.weeklyBudget || ''}" placeholder="20 000" required></label>
           <label>Человек <input name="people" type="number" min="1" max="8" inputmode="numeric" value="${settings.people}" required></label>
         </div>
-        <fieldset><legend>Время на готовку</legend>
-          <div class="week-fields week-fields-meals">${Object.entries(mealLabels).map(([key,label]) => `<label>${label}<select name="${key}">${times.map(time => `<option value="${time}" ${settings.times[key] === time ? 'selected' : ''}>${time ? 'До '+time+' мин' : 'Пропускаю'}</option>`).join('')}</select></label>`).join('')}</div>
+        <fieldset><legend>Время на готовку, не дольше</legend>
+          <div class="week-fields week-fields-meals">${Object.entries(mealLabels).map(([key,label]) => `<label>${label}<select name="${key}">${times.map(time => `<option value="${time}" ${settings.times[key] === time ? 'selected' : ''}>${time ? time+' мин' : 'Пропускаю'}</option>`).join('')}</select></label>`).join('')}</div>
         </fieldset>
         <fieldset><legend>Предпочтения</legend>
           <div class="week-fields">
-            <label>Чаще в меню<input name="likes" maxlength="400" placeholder="Рыба, гречка, творог" value="${esc(settings.likes)}"></label>
+            <label>Чаще в меню<input name="likes" maxlength="400" placeholder="Рыба, гречка" value="${esc(settings.likes)}"></label>
             <label>Исключить<input name="avoid" maxlength="400" placeholder="Лук, креветки" value="${esc(settings.avoid)}"></label>
           </div>
         </fieldset>

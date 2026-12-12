@@ -349,7 +349,7 @@ struct WeeklyMenuView: View {
             }
             WeekRule()
             VStack(alignment: .leading, spacing: 4) {
-                Text("Время на готовку").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Text("Время на готовку, не дольше").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 timePicker("Завтрак", $settings.times.breakfast)
                 timePicker("Обед", $settings.times.lunch)
                 timePicker("Ужин", $settings.times.dinner)
@@ -457,7 +457,7 @@ struct WeeklyMenuView: View {
             Spacer()
             Picker(label, selection: time) {
                 ForEach(timeOptions, id: \.self) { value in
-                    Text(value == 0 ? "Пропускаю" : "До \(value) мин").tag(value)
+                    Text(value == 0 ? "Пропускаю" : "\(value) мин").tag(value)
                 }
             }
             .pickerStyle(.menu)

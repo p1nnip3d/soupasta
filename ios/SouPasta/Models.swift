@@ -31,6 +31,11 @@ struct Recipe: Codable, Hashable, Identifiable {
     var vegetarian: Bool?
     var dairyFree: Bool?
     var glutenFree: Bool?
+    /// Set on a refined recipe: the id of the original it was changed from, and what was asked to change.
+    var revisionOf: String?
+    var revisionNote: String?
+    /// The page an imported recipe came from.
+    var sourceUrl: String?
 
     var id: String { historyID ?? title }
     var categoryName: String { category.components(separatedBy: " · ").first ?? category }

@@ -24,6 +24,14 @@ struct CartAssociation: Codable {
     var minimumWeight: Int? = nil
     var weightStep: Int? = nil
     var recipeAmounts: [String: Int]? = nil
+    var ingredientIDs: [String: [Int]]? = nil
+    /// Which recipe ingredients this product was added for, by name. Positions in the list can shift
+    /// when a recipe is updated, names do not.
+    var ingredientNames: [String: [String]]? = nil
+
+    static func ingredientKey(_ name: String) -> String {
+        name.lowercased().replacingOccurrences(of: "ё", with: "е").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     func attributedQuantity(to recipe: CartRecipe, quantity: Int) -> Int {
         if let amount = recipeAmounts?[recipe.id] {
@@ -44,26 +52,46 @@ struct CartAssociation: Codable {
         }
         recipes.removeAll { amounts[$0.id] == 0 }
         recipeAmounts = amounts.filter { $0.value > 0 }
+        ingredientIDs = ingredientIDs?.filter { amounts[$0.key] != 0 }
+        ingredientNames = ingredientNames?.filter { amounts[$0.key] != 0 }
+    }
+
+    /// Whether this product was added for the ingredient. `matches` is used for products added
+    /// before ingredients were recorded.
+    func includesIngredient(_ id: Int, name: String, for recipeID: String, matches: Bool) -> Bool {
+        guard recipes.contains(where: { $0.id == recipeID }) else { return false }
+        if let names = ingredientNames?[recipeID] { return names.contains(Self.ingredientKey(name)) }
+        return ingredientIDs?[recipeID]?.contains(id) ?? matches
     }
 }
 
 struct CartMissingIngredient: Codable, Equatable, Identifiable {
+    enum Availability: String, Codable { case available, check, outside }
     let id: Int
     let name: String
     let amount: String
+    var availability: Availability?
+    var productIDs: [Int]?
 }
 
 struct CartRecipeReminder: Codable, Equatable {
     let recipe: CartRecipe
     let items: [CartMissingIngredient]
+    var servings: Int?
+}
+
+struct CartShoppingFocus: Hashable {
+    let ingredientID: Int?
+    let servings: Int?
 }
 
 struct CartItemsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let cart: StoreCart
-    var openRecipe: (Recipe) -> Void
+    var openRecipe: (Recipe, CartShoppingFocus?) -> Void
     @State private var message = ""
+    @State private var pendingRemoval: CartRecipe?
 
     private enum Group: Hashable {
         case recipe(CartRecipe), other
@@ -124,23 +152,18 @@ struct CartItemsView: View {
                             VStack(alignment: .leading) { recipeActions(reference) }
                         }
                     }
-                    ForEach(lines) { line in
-                        switch group {
-                        case .recipe(let recipe): productCard(line, recipe: recipe)
-                        case .other: productCard(line, recipe: nil)
-                        }
-                    }
-                    if case .recipe(let reference) = group {
-                        if let reminder = model.cartRecipeReminders[reference.id] {
-                            ForEach(reminder.items) { item in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    LabeledContent(item.name, value: item.amount).fontWeight(.semibold)
-                                    Text("Купить отдельно").font(RecipeStyle.font(12)).foregroundStyle(RecipeStyle.muted)
-                                }
-                                .padding(9)
-                                .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 10))
+                    VStack(spacing: 0) {
+                        ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                            if index > 0 { Divider().overlay(RecipeStyle.line).padding(.leading, typeSize.isAccessibilitySize ? 12 : 68) }
+                            switch group {
+                            case .recipe(let recipe): productCard(line, recipe: recipe)
+                            case .other: productCard(line, recipe: nil)
                             }
                         }
+                    }
+                    .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 14))
+                    if case .recipe(let reference) = group {
+                        ingredientReminders(reference)
                         let attributed = cart.items.filter { model.cartAssociations[$0.id]?.recipes.contains(reference) == true }
                         let prices = attributed.compactMap { line -> Double? in
                             guard let association = model.cartAssociations[line.id], let cost = line.cost, line.quantity > 0 else { return nil }
@@ -163,24 +186,83 @@ struct CartItemsView: View {
         }
         .font(RecipeStyle.font(14, relativeTo: .subheadline))
         .foregroundStyle(RecipeStyle.ink)
-
+        // Removing a recipe also deletes its products from the store cart, so ask first.
+        .confirmationDialog(
+            "Убрать «\(pendingRemoval?.title ?? "рецепт")» из корзины?",
+            isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingRemoval
+        ) { reference in
+            Button("Убрать рецепт", role: .destructive) {
+                Task {
+                    message = ""
+                    do { try await model.removeRecipeFromCart(reference) }
+                    catch { message = error.localizedDescription }
+                }
+            }
+            Button("Отмена", role: .cancel) {}
+        } message: { _ in
+            Text("Его товары тоже удалятся из корзины Yerevan City.")
+        }
     }
 
     @ViewBuilder private func recipeActions(_ reference: CartRecipe) -> some View {
         if let recipe = model.cartRecipe(reference.id) {
-            Button("Открыть рецепт", systemImage: "arrow.right") { openRecipe(recipe) }
+            Button("Открыть рецепт", systemImage: "arrow.right") { openRecipe(recipe, nil) }
                 .buttonStyle(StoreButtonStyle())
         }
-        Button("Убрать рецепт", systemImage: "trash") {
-            Task {
-                message = ""
-                do { try await model.removeRecipeFromCart(reference) }
-                catch { message = error.localizedDescription }
-            }
-        }
-        .buttonStyle(StoreButtonStyle())
+        Button("Убрать рецепт", systemImage: "trash", role: .destructive) { pendingRemoval = reference }
+        .buttonStyle(StoreButtonStyle(destructive: true))
         .disabled(model.adjustingCart)
         .accessibilityLabel("Убрать из корзины: " + reference.title)
+    }
+
+    @ViewBuilder private func ingredientReminders(_ reference: CartRecipe) -> some View {
+        let checklist = model.cartRecipeReminders[reference.id]
+        let recipe = model.cartRecipe(reference.id)
+        let pending = (checklist?.items ?? []).filter { item in
+            !cart.items.contains { line in
+                guard let association = model.cartAssociations[line.id],
+                      association.recipes.contains(where: { $0.id == reference.id }) else { return false }
+                // A product that the store offered for this ingredient counts too.
+                return item.productIDs?.contains(line.id) == true
+                    || association.includesIngredient(item.id, name: item.name, for: reference.id, matches: false)
+            }
+        }
+        if !pending.isEmpty {
+            Text("Ещё не добавлено из рецепта").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+            ForEach(pending) { item in
+                let availability = item.availability ?? .outside
+                let found = availability == .available
+                VStack(alignment: .leading, spacing: 8) {
+                    // Name and status on the left, amount on the right; the button gets its own line.
+                    HStack(alignment: .center, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name).fontWeight(.semibold)
+                            Text(availability == .outside ? "Купить отдельно"
+                                 : found ? "Есть варианты в City" : "Наличие ещё не проверено")
+                                .font(RecipeStyle.font(12)).foregroundStyle(RecipeStyle.muted)
+                        }
+                        Spacer(minLength: 8)
+                        Text(item.amount).font(RecipeStyle.font(13)).foregroundStyle(RecipeStyle.muted)
+                            .lineLimit(1).fixedSize()
+                    }
+                    .accessibilityElement(children: .combine)
+                    if availability != .outside, let recipe {
+                        Button(found ? "Выбрать товар" : "Проверить наличие") {
+                            openRecipe(recipe, .init(ingredientID: item.id, servings: checklist?.servings))
+                        }
+                        .buttonStyle(StoreButtonStyle())
+                    }
+                }
+                .padding(9)
+                .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 10))
+            }
+        }
+        if checklist?.servings == nil, let recipe {
+            Button("Проверить список продуктов") { openRecipe(recipe, .init(ingredientID: nil, servings: nil)) }
+                .buttonStyle(StoreButtonStyle())
+        }
     }
 
     private var summary: some View {
@@ -207,36 +289,38 @@ struct CartItemsView: View {
         let assigned = recipe.flatMap { association?.attributedQuantity(to: $0, quantity: line.quantity) } ?? line.quantity
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         return layout {
-            ProductThumbnail(url: association?.photo ?? line.photo, size: 62)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(line.name).fontWeight(.semibold)
+            if !typeSize.isAccessibilitySize { ProductThumbnail(url: association?.photo ?? line.photo, size: 44) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.name).fontWeight(.semibold).lineLimit(3)
                 if let cost = line.cost, line.quantity > 0, assigned > 0 {
-                    Text(money(cost * Double(assigned) / Double(line.quantity))).fontWeight(.bold).foregroundStyle(RecipeStyle.accentInk)
+                    Text(money(cost * Double(assigned) / Double(line.quantity)))
+                        .font(RecipeStyle.font(13, relativeTo: .footnote, weight: .semibold))
+                        .foregroundStyle(RecipeStyle.muted)
                 }
-                if assigned > 0 {
-                    quantityControls(line, assigned: assigned, recipe: recipe)
-                } else {
+                if assigned == 0 {
                     Text("Общее количество · " + line.amount)
                         .font(RecipeStyle.font(12, relativeTo: .footnote))
                         .foregroundStyle(RecipeStyle.muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
+            if assigned > 0 { quantityControls(line, assigned: assigned, recipe: recipe) }
         }
-        .padding(8)
-        .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 12))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
     private func quantityControls(_ line: StoreCart.Line, assigned: Int, recipe: CartRecipe?) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 0) {
             quantityButton(line, change: -1, recipe: recipe)
             Text(assigned.formatted() + (line.isKilogram ? " г" : " шт.")).monospacedDigit()
                 .font(RecipeStyle.font(13, relativeTo: .footnote, weight: .semibold))
                 .fixedSize()
             quantityButton(line, change: 1, recipe: recipe)
         }
+        .frame(height: 44)
+        .modifier(RecipeOutline(surface: RecipeStyle.control, radius: 22))
         .disabled(model.adjustingCart)
     }
 
@@ -249,9 +333,9 @@ struct CartItemsView: View {
             }
         } label: {
             Image(systemName: change > 0 ? "plus" : "minus")
-                .font(.subheadline.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .modifier(RecipeOutline(surface: RecipeStyle.control, radius: 9))
+                .font(.footnote.weight(.bold))
+                .frame(width: 36, height: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .foregroundStyle(RecipeStyle.accentInk)

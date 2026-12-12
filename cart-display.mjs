@@ -13,7 +13,7 @@ export function cartPhoto(...values) {
   return '';
 }
 
-export function addCartRecipe(entries, product, recipe, amount, previousQuantity = 0) {
+export function addCartRecipe(entries, product, recipe, amount, previousQuantity = 0, ingredientId) {
   const id = String(product.id);
   const previous = previousQuantity ? reconcileCartEntry(entries[id], previousQuantity) : undefined;
   const recipes = (previous?.recipes || []).filter(item => item.id !== recipe.id);
@@ -21,13 +21,22 @@ export function addCartRecipe(entries, product, recipe, amount, previousQuantity
   if (!previous?.amounts && previous?.recipes.length === 1) amounts[previous.recipes[0].id] = previousQuantity;
   const { title, artKey } = recipe;
   amounts[recipe.id] = (amounts[recipe.id] || 0) + amount;
+  const ingredients = {...previous?.ingredients};
+  if (ingredientId) ingredients[recipe.id] = [...new Set([...(ingredients[recipe.id] || []),ingredientId])];
   return { ...entries, [id]: {
     photo: cartPhoto(product.photo, previous?.photo),
     minimumWeight: product.minimumWeight ?? previous?.minimumWeight,
     weightStep: product.weightStep ?? previous?.weightStep,
     recipes: [...recipes, {id:recipe.id, title, artKey}],
     amounts,
+    ingredients,
   }};
+}
+
+export function cartHasIngredient(entries, recipeId, ingredientId, matchingProducts = []) {
+  const matches = new Set(matchingProducts.map(String));
+  return Object.entries(entries).some(([id,entry]) => entry.recipes.some(recipe => recipe.id === recipeId)
+    && (entry.ingredients?.[recipeId]?.includes(ingredientId) ?? matches.has(id)));
 }
 
 export function reconcileCartEntry(entry, quantity) {
@@ -40,7 +49,9 @@ export function reconcileCartEntry(entry, quantity) {
     excess -= decrease;
   }
   const recipes = entry.recipes.filter(recipe => amounts[recipe.id] !== 0);
-  return {...entry,recipes,amounts:Object.fromEntries(Object.entries(amounts).filter(([,amount]) => amount > 0))};
+  const ingredients = Object.fromEntries(recipes.flatMap(recipe => entry.ingredients?.[recipe.id]
+    ? [[recipe.id,entry.ingredients[recipe.id]]] : []));
+  return {...entry,recipes,ingredients,amounts:Object.fromEntries(Object.entries(amounts).filter(([,amount]) => amount > 0))};
 }
 
 export function cartRecipeQuantity(item, entry, recipeId) {

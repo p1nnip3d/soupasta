@@ -1,0 +1,20 @@
+# Wakes the Render server each morning at about 10:00 Yerevan time (06:00 UTC).
+# During the day the server keeps itself awake until midnight (see startKeepAwake in server.mjs);
+# at night it is allowed to sleep. GitHub may start scheduled runs a few minutes late.
+name: Wake server
+
+on:
+  schedule:
+    - cron: '45 5 * * *'
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the public site
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 10 --retry-all-errors --max-time 90 -o /dev/null https://soupasta.onrender.com/healthz

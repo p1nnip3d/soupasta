@@ -62,6 +62,8 @@ final class AppModel {
         guard !restoring else { return }
         restoring = true
         defer { restoring = false }
+        let api = self.api
+        Task.detached(priority: .userInitiated) { await api.wakeServer() }
         if let token = Keychain.string(refreshKey), session == nil {
             do {
                 let current = try await firebase.refresh(token)
@@ -72,8 +74,20 @@ final class AppModel {
                 }
             } catch {}
         }
-        if session != nil { await syncHistory() }
+        // The store does not depend on recipe history, so it no longer waits for the history sync.
+        async let history: Void = syncHistoryIfSignedIn()
         await restoreStore()
+        await history
+    }
+
+    private func syncHistoryIfSignedIn() async {
+        if session != nil { await syncHistory() }
+    }
+
+    /// Called when the app comes back to the foreground: wakes the server if it fell asleep meanwhile.
+    func wakeServer() {
+        let api = self.api
+        Task.detached(priority: .utility) { await api.wakeServer() }
     }
 
     func saveSettings(_ value: RecipeSettings) {
@@ -153,6 +167,21 @@ final class AppModel {
         return owner == origin ? result.first : nil
     }
 
+    /// The original recipe followed by every refined variant made from it, oldest first.
+    func versions(of recipe: Recipe) -> [Recipe] {
+        let rootID = recipe.revisionOf ?? recipe.id
+        let revisions = history
+            .flatMap { entry in entry.recipes.map { (entry.createdAt, $0) } }
+            .filter { $0.1.revisionOf == rootID }
+            .sorted { $0.0 < $1.0 }
+            .map(\.1)
+        guard !revisions.isEmpty else { return [] }
+        let root = history.lazy.flatMap(\.recipes).first { $0.id == rootID }
+            ?? Recipe.ideas.first { $0.id == rootID }
+            ?? favorites.first { $0.id == rootID }
+        return (root.map { [$0] } ?? []) + revisions
+    }
+
     func generateMood(_ description: String, answer: String) async throws -> Recipe? {
         let text = "По настроению · " + description + (answer.isEmpty ? "" : " · " + answer)
         let request = RecipeRequest(kind: .dish, text: text, pantry: [])
@@ -193,6 +222,23 @@ final class AppModel {
             }
         }
 
+        return remember(values, request: request, revision: revision, owner: originatingOwner)
+    }
+
+    /// Adds the user's own recipe (from a link or pasted text) to their history.
+    func importRecipe(url: String?, text: String?, servings: Int) async throws -> Recipe? {
+        guard !isGenerating else { return nil }
+        isGenerating = true
+        defer { isGenerating = false }
+        let originatingOwner = owner
+        var recipe = try await api.importRecipe(url: url, text: text, servings: servings)
+        recipe.source = "own"
+        guard originatingOwner == owner else { return nil }
+        let request = RecipeRequest(kind: .dish, text: "Мой рецепт · " + recipe.title, pantry: [])
+        return remember([recipe], request: request, revision: nil, owner: originatingOwner).first
+    }
+
+    private func remember(_ values: [Recipe], request: RecipeRequest, revision: (Recipe, String)?, owner originatingOwner: String) -> [Recipe] {
         let id = UUID().uuidString.lowercased()
         let recipes = values.enumerated().map { index, value in
             var result = value
@@ -201,6 +247,10 @@ final class AppModel {
             result.source = result.source ?? "rusapix"
             result.artKey = result.illustrationKey
             result.needsIllustration = result.canLoadIllustration
+            if let (base, change) = revision {
+                result.revisionOf = base.revisionOf ?? base.id
+                result.revisionNote = change
+            }
             result.ingredients = result.ingredients.map {
                 var ingredient = $0
                 ingredient.key = ingredient.key ?? ingredient.name.lowercased()
@@ -477,7 +527,8 @@ final class AppModel {
         return product.quantity > limit.maximum
     }
 
-    func add(_ product: ProductOption, quantity: Int, address: Int, source: CartRecipe) async throws {
+    func add(_ product: ProductOption, quantity: Int, address: Int, source: CartRecipe, ingredient: Int? = nil,
+             ingredientName: String? = nil) async throws {
         guard storeConnected, addressID == address else {
             throw ServiceError(message: "Адрес изменился. Выбери товары для нового адреса.")
         }
@@ -521,6 +572,19 @@ final class AppModel {
             if !item.recipes.contains(where: { $0.id == source.id }) { item.recipes.append(source) }
             amounts[source.id, default: 0] += quantity
             item.recipeAmounts = amounts
+            if let ingredient {
+                var ingredients = item.ingredientIDs ?? [:]
+                if ingredients[source.id]?.contains(ingredient) != true {
+                    ingredients[source.id, default: []].append(ingredient)
+                }
+                item.ingredientIDs = ingredients
+            }
+            if let ingredientName {
+                var names = item.ingredientNames ?? [:]
+                let key = CartAssociation.ingredientKey(ingredientName)
+                if names[source.id]?.contains(key) != true { names[source.id, default: []].append(key) }
+                item.ingredientNames = names
+            }
             stored[product.id] = item
             write(stored, key)
             cartMutation += 1
@@ -637,6 +701,8 @@ final class AppModel {
                 if association.recipeAmounts == nil && association.recipes.count > 1 { association.recipeAmounts = [:] }
                 association.recipes.removeAll { $0.id == recipe.id }
                 association.recipeAmounts?.removeValue(forKey: recipe.id)
+                association.ingredientIDs?.removeValue(forKey: recipe.id)
+                association.ingredientNames?.removeValue(forKey: recipe.id)
                 stored[id] = association.recipes.isEmpty ? nil : association
                 write(stored, key)
                 guard key == cartAssociationsKey(address), addressID == address, storeConnected else { return }
@@ -682,9 +748,11 @@ final class AppModel {
 
     private func cartRemindersKey(_ address: Int) -> String { "cart-missing-\(owner)-\(address)" }
 
-    func updateCartReminder(_ recipe: CartRecipe, items: [CartMissingIngredient]) {
+    /// Stores a recipe's shopping checklist for the cart; no items and no servings removes it.
+    func updateCartReminder(_ recipe: CartRecipe, items: [CartMissingIngredient], servings: Int? = nil) {
         guard let address = addressID else { return }
-        let reminder = items.isEmpty ? nil : CartRecipeReminder(recipe: recipe, items: items)
+        let reminder = items.isEmpty && servings == nil ? nil
+            : CartRecipeReminder(recipe: recipe, items: items, servings: servings)
         guard cartRecipeReminders[recipe.id] != reminder else { return }
         cartRecipeReminders[recipe.id] = reminder
         write(cartRecipeReminders, cartRemindersKey(address))

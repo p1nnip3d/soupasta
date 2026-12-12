@@ -69,13 +69,14 @@ enum RecipeStyle {
 struct StoreButtonStyle: ButtonStyle {
     var prominent = false
     var selected = false
+    var destructive = false
     var showsDisabledState = true
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(RecipeStyle.font(14, relativeTo: .subheadline, weight: .semibold))
-            .foregroundStyle(prominent ? RecipeStyle.primaryInk : RecipeStyle.accentInk)
+            .foregroundStyle(destructive ? Color.red : prominent ? RecipeStyle.primaryInk : RecipeStyle.accentInk)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
@@ -85,6 +86,23 @@ struct StoreButtonStyle: ButtonStyle {
                                     border: prominent || selected ? RecipeStyle.accentLine : RecipeStyle.purchaseLine,
                                     radius: 9))
             .opacity(isEnabled ? (configuration.isPressed ? 0.77 : 1) : (showsDisabledState ? 0.52 : 1))
+    }
+}
+
+/// Secondary text-like action: no filled capsule, so the primary button stays the only strong call to action.
+struct QuietButtonStyle: ButtonStyle {
+    var selected = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(RecipeStyle.font(14, relativeTo: .subheadline, weight: .semibold))
+            .foregroundStyle(RecipeStyle.accentInk)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(selected ? RecipeStyle.accentSoft : .clear, in: .rect(cornerRadius: 10))
+            .contentShape(.rect)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.52)
     }
 }
 

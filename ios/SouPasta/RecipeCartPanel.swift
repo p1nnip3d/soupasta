@@ -42,9 +42,15 @@ struct RecipeCartPanel: View {
     let signIn: () -> Void
     let openCart: () -> Void
     let reportCost: ((RecipeCostEstimate) -> Void)?
+    let focus: CartShoppingFocus?
+    let reveal: (String) -> Void
+
+    static let panelID = "shopping-panel"
+    static func ingredientID(_ index: Int) -> String { "shopping-ingredient-\(index)" }
 
     init(recipe: Recipe, servings: Int, pantry: [String], signIn: @escaping () -> Void,
-         openCart: @escaping () -> Void, reportCost: @escaping (RecipeCostEstimate) -> Void) {
+         openCart: @escaping () -> Void, reportCost: @escaping (RecipeCostEstimate) -> Void,
+         focus: CartShoppingFocus? = nil, reveal: @escaping (String) -> Void = { _ in }) {
         source = CartRecipe(recipe)
         items = recipe.ingredients
         self.servings = servings
@@ -54,6 +60,8 @@ struct RecipeCartPanel: View {
         self.signIn = signIn
         self.openCart = openCart
         self.reportCost = reportCost
+        self.focus = focus
+        self.reveal = reveal
     }
 
     init(shoppingDay: WeeklyPlan.PurchaseDay, title: String, signIn: @escaping () -> Void, openCart: @escaping () -> Void) {
@@ -66,6 +74,8 @@ struct RecipeCartPanel: View {
         self.signIn = signIn
         self.openCart = openCart
         reportCost = nil
+        focus = nil
+        reveal = { _ in }
     }
 
     @State private var catalogContext: CatalogContext?
@@ -75,6 +85,8 @@ struct RecipeCartPanel: View {
     @State private var saving = false
     @State private var message = ""
     @State private var failedToAdd = false
+    @State private var focusHandled = false
+    @AccessibilityFocusState private var focusedIngredient: Int?
 
     private var context: CatalogContext {
         CatalogContext(address: model.storeConnected ? model.addressID : nil,
@@ -117,20 +129,38 @@ struct RecipeCartPanel: View {
         return .init(amount: total, note: "Минимальная закупка целыми упаковками и на развес, без доставки.")
     }
 
+    /// The recipe's full shopping checklist for the cart. The cart hides the items already added.
     private var purchaseReminders: [CartMissingIngredient]? {
         guard !weekShopping, catalogContext == context, context.address != nil,
               model.cartAssociations.values.contains(where: { $0.recipes.contains(where: { $0.id == source.id }) })
               || model.cartRecipeReminders[source.id] != nil else { return nil }
         let prior = model.cartRecipeReminders[source.id]?.items ?? []
-        return shoppingItems.enumerated().compactMap { index, item in
-            let previous = prior.first { $0.id == index && $0.name == item.name }
-            guard case .results(let options) = lookups[index] else { return previous }
-            let purchased = options.products.contains { product in
-                model.cartAssociations[product.id]?.recipes.contains(where: { $0.id == source.id }) == true
+        return shoppingItems.enumerated().map { index, item in
+            let previous = prior.first { $0.name == item.name }
+            var productIDs = previous?.productIDs ?? []
+            let availability: CartMissingIngredient.Availability
+            if case .results(let options) = lookups[index] {
+                availability = options.products.isEmpty ? .outside : .available
+                productIDs += options.products.map(\.id).filter { !productIDs.contains($0) }
+            } else {
+                // The search is still running or failed: keep what is already known.
+                availability = previous?.availability ?? (previous == nil ? .check : .outside)
             }
-            guard !purchased, previous != nil || !options.products.contains(where: { !$0.substitute }) else { return nil }
-            return CartMissingIngredient(id: index, name: item.name, amount: item.measure(scale: scale))
+            return CartMissingIngredient(id: index, name: item.name, amount: item.measure(scale: scale),
+                                         availability: availability, productIDs: productIDs)
         }
+    }
+
+    /// Where to scroll when the recipe was opened from the cart; nil while the products are still loading.
+    private var revealTarget: String? {
+        guard let focus, !focusHandled else { return nil }
+        if let index = focus.ingredientID, shoppingItems.indices.contains(index) {
+            if model.storeConnected, context.address != nil {
+                return catalogContext == context ? Self.ingredientID(index) : nil
+            }
+            if model.storeBusy { return nil }
+        }
+        return Self.panelID
     }
 
     private func normalizedName(_ value: String) -> String {
@@ -170,15 +200,28 @@ struct RecipeCartPanel: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(15)
-        .modifier(RecipeOutline(surface: RecipeStyle.purchase, border: RecipeStyle.purchaseLine, radius: 17))
+        // A section of the recipe under a divider, not another box inside the recipe card.
+        .padding(.top, 20)
+        .overlay(alignment: .top) { RecipeRule() }
+        .id(Self.panelID)
         .task(id: search) { await load(search.context) }
+        .task(id: revealTarget) { await revealFocus() }
         .onChange(of: costEstimate, initial: true) { _, value in
             if let value { reportCost?(value) }
         }
         .onChange(of: purchaseReminders, initial: true) { _, value in
-            if let value { model.updateCartReminder(source, items: value) }
+            if let value { model.updateCartReminder(source, items: value, servings: servings) }
         }
+    }
+
+    private func revealFocus() async {
+        guard let target = revealTarget else { return }
+        // Let the recipe finish its layout before scrolling.
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled, target == revealTarget else { return }
+        reveal(target)
+        if target != Self.panelID { focusedIngredient = focus?.ingredientID }
+        focusHandled = true
     }
 
     private var connectedStore: some View {
@@ -246,6 +289,7 @@ struct RecipeCartPanel: View {
                     .font(RecipeStyle.font(15, relativeTo: .subheadline, weight: .semibold))
                     .foregroundStyle(RecipeStyle.ink)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($focusedIngredient, equals: index)
                 Spacer(minLength: 0)
                 Text(item.measure(scale: scale))
                     .font(RecipeStyle.font(13, relativeTo: .footnote))
@@ -265,12 +309,13 @@ struct RecipeCartPanel: View {
                 }
                 ForEach(options.products) { product in
                     let key = ProductKey(ingredient: index, product: product.id)
-                    let added = model.cartAssociations[product.id]?.recipes.contains(where: { $0.id == source.id }) == true
+                    let added = model.cartAssociations[product.id]?
+                        .includesIngredient(index, name: item.name, for: source.id, matches: true) == true
                     ProductOptionCard(product: product,
                                       quantity: Binding(get: { amounts[key] ?? product.quantity },
                                                         set: { amounts[key] = $0 }),
                                       added: added) {
-                        Task { await add(product, amount: amounts[key] ?? product.quantity) }
+                        Task { await add(product, amount: amounts[key] ?? product.quantity, ingredient: index) }
                     }
                     .disabled(saving || model.adjustingCart)
                 }
@@ -280,6 +325,7 @@ struct RecipeCartPanel: View {
                 Text("Ищу варианты…").font(RecipeStyle.font(13)).foregroundStyle(RecipeStyle.muted)
             }
         }
+        .id(Self.ingredientID(index))
     }
 
     private func load(_ requested: CatalogContext) async {
@@ -319,7 +365,7 @@ struct RecipeCartPanel: View {
         }
     }
 
-    private func add(_ product: ProductOption, amount: Int) async {
+    private func add(_ product: ProductOption, amount: Int, ingredient: Int) async {
         let current = context
         guard !saving, catalogContext == current, let address = current.address else { return }
         saving = true
@@ -327,7 +373,9 @@ struct RecipeCartPanel: View {
         message = "Добавляю товар…"
         defer { saving = false }
         do {
-            try await model.add(product, quantity: product.orderQuantity(amount), address: address, source: source)
+            try await model.add(product, quantity: product.orderQuantity(amount), address: address,
+                                source: source, ingredient: ingredient,
+                                ingredientName: shoppingItems.indices.contains(ingredient) ? shoppingItems[ingredient].name : nil)
             guard context == current else { return }
             message = "Добавлено в корзину · " + product.name
         } catch {
@@ -352,11 +400,17 @@ private struct ProductOptionCard: View {
     @Binding var quantity: Int
     let added: Bool
     var select: () -> Void
-    @FocusState private var editing: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var purchase: Int { product.orderQuantity(quantity) }
     private var quantityLabel: String { product.isKilogram ? "Вес в граммах" : "Количество упаковок" }
+    private var unit: String { product.isKilogram ? "г" : "уп." }
+    private var canDecrease: Bool { purchase > product.minimum }
+    private var canIncrease: Bool { product.orderQuantity(purchase + product.step) > purchase }
+
+    private func change(_ direction: Int) {
+        quantity = product.orderQuantity(max(product.minimum, purchase + direction * product.step))
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -368,11 +422,13 @@ private struct ProductOptionCard: View {
                 Text(money(product.price) + (product.isKilogram ? " за кг" : " за упаковку"))
                     .font(RecipeStyle.font(14, weight: .bold))
                     .foregroundStyle(RecipeStyle.accent)
-                Text(product.isKilogram
-                     ? "Вес в граммах · минимум \(product.minimum) г, шаг \(product.step) г"
-                     : product.knownQuantity ? "Количество упаковок" : "Проверь размер упаковки")
-                    .font(RecipeStyle.font(11, relativeTo: .caption))
-                    .foregroundStyle(RecipeStyle.muted)
+                if product.isKilogram || !product.knownQuantity {
+                    Text(product.isKilogram
+                         ? "Вес в граммах · минимум \(product.minimum) г, шаг \(product.step) г"
+                         : "Проверь размер упаковки")
+                        .font(RecipeStyle.font(11, relativeTo: .caption))
+                        .foregroundStyle(RecipeStyle.muted)
+                }
                 Text("За \(purchase) " + (product.isKilogram ? "г" : "уп.") + " · " + money(product.cost(purchase)))
                     .font(RecipeStyle.font(12, relativeTo: .footnote))
                     .foregroundStyle(RecipeStyle.muted)
@@ -391,19 +447,9 @@ private struct ProductOptionCard: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
             : AnyLayout(HStackLayout(spacing: 7))
         return layout {
-            TextField(quantityLabel, value: $quantity, format: .number.grouping(.never))
-                .keyboardType(.numberPad)
-                .focused($editing)
-                .textFieldStyle(.plain)
-                .font(RecipeStyle.font(14))
-                .foregroundStyle(RecipeStyle.ink)
-                .padding(.horizontal, 8)
-                .frame(width: typeSize.isAccessibilitySize ? nil : 70, height: 44)
-                .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 9))
-                .accessibilityLabel(quantityLabel)
+            stepper
             Button {
                 quantity = purchase
-                editing = false
                 select()
             } label: {
                 Text(added ? "В корзине" : "В корзину").frame(maxWidth: .infinity)
@@ -412,5 +458,44 @@ private struct ProductOptionCard: View {
             .accessibilityLabel((added ? "В корзине: " : "В корзину: ") + product.name)
         }
         .disabled(added)
+    }
+
+    private var stepper: some View {
+        HStack(spacing: 0) {
+            stepButton("minus", direction: -1, enabled: canDecrease)
+            Text("\(purchase) \(unit)")
+                .font(RecipeStyle.font(14, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(RecipeStyle.ink)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 2)
+            stepButton("plus", direction: 1, enabled: canIncrease)
+        }
+        .frame(height: 44)
+        .modifier(RecipeOutline(surface: RecipeStyle.product, radius: 22))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(quantityLabel)
+        .accessibilityValue("\(purchase) \(unit)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: if canIncrease { change(1) }
+            case .decrement: if canDecrease { change(-1) }
+            @unknown default: break
+            }
+        }
+    }
+
+    private func stepButton(_ symbol: String, direction: Int, enabled: Bool) -> some View {
+        Button { change(direction) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(RecipeStyle.accentInk)
+                .frame(width: 36, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
     }
 }

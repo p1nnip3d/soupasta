@@ -1,22 +1,33 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct SouPastaApp: App {
     @State private var model = AppModel()
+    @State private var timers = KitchenTimers()
     @AppStorage("soupasta-theme") private var theme = AppTheme.system
     @Environment(\.scenePhase) private var phase
+
+    init() {
+        UNUserNotificationCenter.current().delegate = TimerNotificationDelegate.shared
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                .environment(timers)
                 .preferredColorScheme(theme.colorScheme)
                 .sensoryFeedback(.success, trigger: model.generationCompletionCount) { _, _ in
                     phase == .active
                 }
+                .task { WatchSync.shared.activate(timers: timers) }
                 .task { await model.restore() }
                 .onChange(of: phase) { _, phase in
-                    if phase == .active { Task { await model.syncHistory() } }
+                    if phase == .active {
+                        model.wakeServer()
+                        Task { await model.syncHistory() }
+                    }
                 }
         }
     }
@@ -46,7 +57,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 enum Route: Hashable {
     case weeklyMenu(UUID)
     case history
-    case recipe(Recipe)
+    case recipe(Recipe, focus: CartShoppingFocus? = nil)
 }
 
 struct RootView: View {
@@ -147,7 +158,7 @@ struct RootView: View {
             Tab("Корзина", image: "NavCart", value: .cart) {
                 stack($cart) {
                     CartView(signIn: { storeLogin = true }, browse: { selection = .recipes },
-                             openRecipe: { cart.append(.recipe($0)) })
+                             openRecipe: { cart.append(.recipe($0, focus: $1)) })
                 }
             }
             Tab("Сохранённое", image: "NavSaved", value: .saved) {
@@ -340,9 +351,10 @@ struct RootView: View {
                                 .navigationTitle("Сохранённое меню")
                                 .navigationBarTitleDisplayMode(.inline)
                         }
-                    case .recipe(let recipe):
-                        RecipeView(recipe: recipe, connectStore: { storeLogin = true }, openCart: showCart,
-                                   openRecipe: { path.wrappedValue.append(.recipe($0)) })
+                    case .recipe(let recipe, let focus):
+                        RecipeView(recipe: recipe, focus: focus, connectStore: { storeLogin = true }, openCart: showCart,
+                                   openRecipe: { path.wrappedValue.append(.recipe($0)) },
+                                   dockClearance: keyboardVisible ? 0 : dockHeight)
                     }
                 }
         }
@@ -383,7 +395,6 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var modeIndicator
     @ScaledMetric(relativeTo: .subheadline) private var suggestionHeight = 46.0
-    @ScaledMetric(relativeTo: .body) private var homeContentHeight = 580.0
     @State private var mode: RecipeRequest.Kind = .dish
     @State private var dish = ""
     @State private var pantry = ""
@@ -393,6 +404,7 @@ struct HomeView: View {
     @State private var kitchen = false
     @State private var lastSurprise: String?
     @State private var moodOpen = false
+    @State private var addingOwnRecipe = false
     @State private var moodWorking = false
     @State private var submitting = false
     @State private var typedExample: String?
@@ -459,10 +471,9 @@ struct HomeView: View {
                                 .transition(.opacity.combined(with: .offset(y: -6)))
                             }
                         }
-                        pantrySuggestions
-                            .opacity(mode == .pantry ? 1 : 0)
-                            .allowsHitTesting(mode == .pantry)
-                            .accessibilityHidden(mode != .pantry)
+                        if mode == .pantry {
+                            pantrySuggestions.transition(.opacity)
+                        }
                         if !feedback.isEmpty {
                             Label(feedback, systemImage: "info.circle")
                                 .font(RecipeStyle.font(14, relativeTo: .subheadline)).foregroundStyle(RecipeStyle.muted)
@@ -481,11 +492,13 @@ struct HomeView: View {
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.top, max(22, (viewport.size.height - homeContentHeight) / 2))
-                    .padding(.bottom, results.isEmpty ? 22 : max(22, dockClearance + 12))
+                    .padding(.top, 12)
+                    .padding(.bottom, max(22, dockClearance + 12))
                     .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
+                    // Centred when everything fits; scrolls only when an open panel needs more room.
+                    .frame(maxWidth: .infinity, minHeight: viewport.size.height)
                 }
+                .scrollBounceBehavior(.basedOnSize)
                 .revealKeyboardAction(focusedField.map { $0 == .prompt ? .prompt : .mood }, using: proxy)
             }
         }
@@ -609,11 +622,12 @@ struct HomeView: View {
             TextField("", text: input, prompt: Text(placeholder).foregroundStyle(RecipeStyle.muted), axis: .vertical)
                 .font(RecipeStyle.font(16))
                 .foregroundStyle(RecipeStyle.ink)
-                .lineLimit(3, reservesSpace: true)
+                .lineLimit(1...4)
                 .focused($focusedField, equals: .prompt)
                 .accessibilityLabel(mode == .dish ? "Название блюда" : "Продукты дома")
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 15)
+                .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                 .modifier(RecipeOutline(border: focusedField == .prompt ? RecipeStyle.accentLine : RecipeStyle.purchaseLine, radius: 24))
                 .onScrollVisibilityChange(threshold: 0.9) { promptVisible = $0 }
                 .task(id: animateExample && isCurrent && promptVisible && !kitchen && scenePhase == .active
@@ -624,12 +638,9 @@ struct HomeView: View {
                     }
                     await typeExamples()
                 }
-            ViewThatFits(in: .horizontal) {
-                HStack { vibeButton; Spacer(); generateButton }
-                VStack(alignment: .leading, spacing: 12) { vibeButton; generateButton }
-            }
-            .padding(.bottom, 6)
-            .id(KeyboardAction.prompt)
+            generateButton
+                .id(KeyboardAction.prompt)
+            vibeButton
             if vibe {
                 RecipeVibePanel(onClose: toggleVibe, onKitchen: { kitchen = true })
                     .transition(.opacity)
@@ -660,21 +671,31 @@ struct HomeView: View {
 
     private var moodActions: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 9) { moodButton; surpriseButton }
-            VStack(spacing: 9) { moodButton; surpriseButton }
+            HStack(spacing: 4) { moodButton; surpriseButton; ownRecipeButton }
+            VStack(spacing: 2) {
+                HStack(spacing: 4) { moodButton; surpriseButton }
+                ownRecipeButton
+            }
+            VStack(spacing: 2) { moodButton; surpriseButton; ownRecipeButton }
         }
         .frame(maxWidth: .infinity)
         .disabled(cooking)
+        .sheet(isPresented: $addingOwnRecipe) {
+            OwnRecipeSheet { recipe in openRecipe(recipe) }
+        }
     }
 
     private var moodButton: some View {
         Button {
             focusedField = nil
-            withAnimation(modeAnimation) { moodOpen.toggle() }
+            withAnimation(modeAnimation) {
+                moodOpen.toggle()
+                if moodOpen { vibe = false }
+            }
         } label: {
             Label("По настроению", systemImage: "sparkles")
         }
-        .buttonStyle(StoreButtonStyle(selected: moodOpen))
+        .buttonStyle(QuietButtonStyle(selected: moodOpen))
         .accessibilityAddTraits(moodOpen ? .isSelected : [])
     }
 
@@ -684,7 +705,17 @@ struct HomeView: View {
         } label: {
             Label("Удиви меня", systemImage: "shuffle")
         }
-        .buttonStyle(StoreButtonStyle())
+        .buttonStyle(QuietButtonStyle())
+    }
+
+    private var ownRecipeButton: some View {
+        Button {
+            focusedField = nil
+            addingOwnRecipe = true
+        } label: {
+            Label("Свой рецепт", systemImage: "plus")
+        }
+        .buttonStyle(QuietButtonStyle())
     }
 
     private func suggest() {
@@ -701,35 +732,61 @@ struct HomeView: View {
         openRecipe(recipe)
     }
 
+    private var vibeSummary: String {
+        let settings = model.settings
+        var parts = [settings.maxTime.map { "до \($0) мин" } ?? "любое время", servingsLabel(settings.servings)]
+        let dietLabels = ["vegetarian": "без мяса", "dairyFree": "без молочного", "glutenFree": "без глютена"]
+        parts += settings.diets.compactMap { dietLabels[$0] }
+        if settings.recipeVibe.budget != .balanced { parts.append(settings.recipeVibe.budget.label.lowercased()) }
+        if settings.recipeVibe.effort != .balanced { parts.append(settings.recipeVibe.effort.label.lowercased()) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func servingsLabel(_ count: Int) -> String {
+        let tens = count % 100, ones = count % 10
+        let word = (11...14).contains(tens) ? "порций" : ones == 1 ? "порция" : (2...4).contains(ones) ? "порции" : "порций"
+        return "\(count) \(word)"
+    }
+
     private var vibeButton: some View {
         Button(action: toggleVibe) {
-            HStack(spacing: 7) {
-                Image("RecipeSparkle")
-                Text("Вайб")
+            HStack(spacing: 10) {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(RecipeStyle.accentInk)
+                    .overlay(alignment: .topTrailing) {
+                        if model.settings.hasVibeChanges || !model.settings.kitchen.equipment.isEmpty || !model.settings.kitchen.allergies.isEmpty {
+                            Circle().fill(RecipeStyle.accent).frame(width: 7, height: 7).offset(x: 4, y: -3)
+                        }
+                    }
+                Text("\(Text("Вайб").fontWeight(.semibold).foregroundStyle(RecipeStyle.ink))\(Text(" · " + vibeSummary).foregroundStyle(RecipeStyle.muted))")
+                    .font(RecipeStyle.font(14, relativeTo: .subheadline))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
                 Image(systemName: vibe ? "chevron.up" : "chevron.down")
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(RecipeStyle.muted)
             }
-            .font(RecipeStyle.font(14, weight: .semibold))
-            .foregroundStyle(RecipeStyle.accentInk)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .modifier(RecipeOutline(surface: vibe ? RecipeStyle.accentSoft : RecipeStyle.control,
-                                    border: RecipeStyle.accentLine, radius: 22))
-            .overlay(alignment: .topTrailing) {
-                if model.settings.hasVibeChanges || !model.settings.kitchen.equipment.isEmpty || !model.settings.kitchen.allergies.isEmpty {
-                    Circle().fill(RecipeStyle.accent).frame(width: 7, height: 7).padding(5)
-                }
-            }
+                                    border: vibe ? RecipeStyle.accentLine : RecipeStyle.purchaseLine, radius: 14))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Вайб рецепта")
-        .accessibilityValue(vibe ? "Раскрыт" : "Свёрнут")
-        .accessibilityHint("Бюджет, время, порции и ограничения")
+        .accessibilityValue(vibeSummary)
+        .accessibilityHint(vibe ? "Свернуть настройки" : "Бюджет, время, порции и ограничения")
     }
 
     private func toggleVibe() {
         focusedField = nil
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { vibe.toggle() }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            vibe.toggle()
+            if vibe { moodOpen = false }
+        }
     }
 
     private var generateButton: some View {
@@ -745,14 +802,15 @@ struct HomeView: View {
                         .transition(.opacity)
                 }
             }
-            .font(RecipeStyle.font(14, relativeTo: .subheadline, weight: .bold))
+            .font(RecipeStyle.font(16, relativeTo: .body, weight: .bold))
             .foregroundStyle(RecipeStyle.primaryInk)
             .tint(RecipeStyle.primaryInk)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 6)
-            .frame(minHeight: 44)
-            .modifier(RecipeOutline(surface: RecipeStyle.primary, border: RecipeStyle.accentLine, radius: 22))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .modifier(RecipeOutline(surface: RecipeStyle.primary, border: RecipeStyle.accentLine, radius: 16))
+            .contentShape(.rect)
             .animation(modeAnimation, value: submitting)
         }
         .buttonStyle(.plain)

@@ -25,8 +25,8 @@ struct NavigationPixel: View {
                 Self.mirror(["......ii",".....iff","....ifff","....ifff",".....iff","......ii",
                              "........",".....iii","....iaaa","...iaaaa","..iaaaaa","..ifffff","..iiiiii"])
             case .history:
-                ["....iiii....","..iiffffii..",".iffffffffi.",".ifffiffffi.","iffffifffffi","iffffifffffi",
-                 "ifiiiifffffi","iffffffffffi",".iffffffffi.",".iffffffffi.","..iiffffii..","....iiii...."]
+                ["....iiii....","..iiffffii..",".iffffffffi.",".ifffkffffi.","iffffkfffffi","iffffkfffffi",
+                 "ifkkkkfffffi","iffffffffffi",".iffffffffi.",".iffffffffi.","..iiffffii..","....iiii...."]
             }
         }
 
@@ -67,7 +67,15 @@ struct NavigationPixel: View {
             default: return RecipeStyle.redIconFill
             }
         }
-        let toolbar = symbol == .account || symbol == .history
+        if symbol == .history {
+            // A dark rim and black hands keep the clock readable on its yellow face in both themes.
+            switch pixel {
+            case "i": return RecipeStyle.primaryInk
+            case "k": return Color(red: 0.08, green: 0.05, blue: 0.03)
+            default: return RecipeStyle.primary
+            }
+        }
+        let toolbar = symbol == .account
         switch pixel {
         case "i": return selected || toolbar ? RecipeStyle.accentInk : RecipeStyle.navigationInk
         case "a": return selected || toolbar ? RecipeStyle.navigationAmber : RecipeStyle.navigationDetail

@@ -6,7 +6,7 @@ struct CartView: View {
     @State private var loading = false
     var signIn: () -> Void
     var browse: () -> Void
-    var openRecipe: (Recipe) -> Void
+    var openRecipe: (Recipe, CartShoppingFocus?) -> Void
 
     var body: some View {
         ScrollView {

@@ -7,6 +7,7 @@
     "start": "node --env-file-if-exists=/etc/secrets/soupasta.env --env-file-if-exists=.env server.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2"
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "yerevan-city-mcp": "1.0.1"
   }
 }

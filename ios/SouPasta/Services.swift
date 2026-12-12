@@ -98,6 +98,15 @@ private enum HTTP {
 
 actor SouPastaAPI {
     private static let base = URL(string: "https://soupasta.onrender.com/api/mobile/")!
+
+    /// The free server sleeps when idle. A tiny request at launch starts waking it while the app
+    /// is still restoring the account, so the store and recipe requests that follow wait less.
+    nonisolated func wakeServer() async {
+        guard let url = URL(string: "/healthz", relativeTo: Self.base)?.absoluteURL else { return }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 60
+        _ = try? await HTTP.send(request)
+    }
     struct ShopAccess: Sendable {
         let owner: String
         let bearer: String?
@@ -180,6 +189,14 @@ actor SouPastaAPI {
         }
         let response: Variants = try await send("recipes/from-pantry", data: data)
         return response.recipes
+    }
+
+    /// "Add my recipe": the server reads the page (or the pasted text) and lays the recipe out in app format.
+    func importRecipe(url: String?, text: String?, servings: Int) async throws -> Recipe {
+        var body: [String: Any] = ["servings": servings]
+        if let url { body["url"] = url }
+        if let text { body["text"] = text }
+        return try await send("recipes/import", data: JSONSerialization.data(withJSONObject: body))
     }
 
     func illustration(for recipe: Recipe) async throws -> Data? {

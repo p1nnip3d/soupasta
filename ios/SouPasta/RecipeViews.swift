@@ -100,7 +100,7 @@ private struct FavoriteRecipeButton: View {
 
     var body: some View {
         if onCover {
-            button.buttonStyle(.glass).buttonBorderShape(.circle)
+            button.shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         } else {
             button
         }
@@ -110,12 +110,18 @@ private struct FavoriteRecipeButton: View {
         Button {
             model.toggleFavorite(recipe)
         } label: {
-            Image("NavSaved")
-                .resizable()
-                .frame(width: 21, height: 21)
-                .foregroundStyle(model.isFavorite(recipe) ? Color(red: 0.82, green: 0.30, blue: 0.24) : RecipeStyle.ink)
-                .frame(width: 44, height: 44)
+            // A filled pixel heart on a solid disc stays readable on light and dark covers.
+            NavigationPixel(symbol: .saved, selected: model.isFavorite(recipe), size: 22)
+                .frame(width: onCover ? 44 : 30, height: onCover ? 44 : 30)
+                .background {
+                    if onCover {
+                        Circle().fill(RecipeStyle.surface)
+                        Circle().strokeBorder(RecipeStyle.line)
+                    }
+                }
+                .contentShape(.circle)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(model.isFavorite(recipe) ? "Убрать из сохранённого" : "Сохранить рецепт")
     }
 }
@@ -181,7 +187,7 @@ private struct RecipeEyebrow: View {
     }
 }
 
-private struct RecipeRule: View {
+struct RecipeRule: View {
     var body: some View {
         Rectangle().fill(RecipeStyle.line).frame(height: 1)
             .accessibilityHidden(true)
@@ -318,13 +324,20 @@ struct HistoryView: View {
 struct RecipeView: View {
     @Environment(AppModel.self) private var model
     let recipe: Recipe
+    var focus: CartShoppingFocus? = nil
     var connectStore: () -> Void
     var openCart: () -> Void
     var openRecipe: (Recipe) -> Void
+    /// Room for the app's floating dock, so the cooking button sits above it.
+    var dockClearance: CGFloat = 0
     @State private var servings = 2
     @FocusState private var editingRevision: Bool
     @State private var estimate: RecipeCostEstimate?
     @State private var nutrients: RecipeNutrition?
+    @State private var cooking = false
+    @State private var keyboardShown = false
+    @State private var watchReady = false
+    @State private var sentToWatch = false
 
     private var portionRange: ClosedRange<Int> { 1...max(8,recipe.servings) }
 
@@ -339,6 +352,7 @@ struct RecipeView: View {
                     RecipeCover(recipe: recipe, expanded: true)
                     VStack(alignment: .leading, spacing: 19) {
                         introduction
+                        versions
                         portions
                         if let nutrients { nutritionCard(nutrients) }
                         if let estimate { priceEstimate(estimate) }
@@ -353,7 +367,10 @@ struct RecipeView: View {
                         }
                         RecipeFeedbackPanel(recipe: recipe, servings: servings, openRecipe: openRecipe, editFocus: $editingRevision)
                         RecipeCartPanel(recipe: recipe, servings: servings, pantry: request?.kind == .pantry ? request?.pantry ?? [] : [],
-                                        signIn: connectStore, openCart: openCart, reportCost: { estimate = $0 })
+                                        signIn: connectStore, openCart: openCart, reportCost: { estimate = $0 },
+                                        focus: focus) { target in
+                            withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(target, anchor: .center) }
+                        }
                     }
                     .padding(.horizontal, 19)
                     .padding(.top, 23)
@@ -364,18 +381,105 @@ struct RecipeView: View {
                 .modifier(RecipePageMargins())
             }
             .revealKeyboardAction(editingRevision ? .revise : nil, using: proxy)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    TimerBar()
+                    if !keyboardShown && !(recipe.isGenerated && recipe.hasBrokenInstructions) {
+                        cookButton.transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .padding(.bottom, keyboardShown ? 0 : dockClearance)
+            }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
+        }
+        .fullScreenCover(isPresented: $cooking) { CookingModeView(recipe: recipe, servings: servings) }
         .background(RecipeStyle.paper)
         .navigationTitle("Рецепт")
         .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let link = RecipeShare.url(for: recipe) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: link, subject: Text(recipe.title), message: Text("\(recipe.title) — рецепт в SouPasta")) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(RecipeStyle.ink)
+                    }
+                    .accessibilityLabel("Поделиться рецептом")
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
             ToolbarItem(placement: .topBarTrailing) { FavoriteRecipeButton(recipe: recipe, onCover: false) }
         }
-        .onAppear { servings = max(1, recipe.servings) }
+        .onAppear {
+            servings = focus?.servings.map { max(1, $0) } ?? max(1, recipe.servings)
+            watchReady = WatchSync.shared.watchReady
+            WatchSync.shared.show(recipe, servings: servings)
+        }
+        .onChange(of: servings) { _, value in
+            sentToWatch = false
+            WatchSync.shared.show(recipe, servings: value)
+        }
         .task(id: recipe.id) {
             nutrients = WeeklyEngine.nutrition(recipe)
         }
+    }
+
+    @ViewBuilder private var versions: some View {
+        let items = model.versions(of: recipe)
+        if items.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Версии рецепта")
+                    .font(RecipeStyle.font(13, relativeTo: .footnote, weight: .semibold))
+                    .foregroundStyle(RecipeStyle.muted)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        if index > 0 { Divider().overlay(RecipeStyle.line) }
+                        versionRow(item, number: index, current: item.id == recipe.id)
+                    }
+                }
+                .modifier(RecipeOutline(surface: RecipeStyle.surface, radius: 14))
+                .clipShape(.rect(cornerRadius: 14))
+            }
+        }
+    }
+
+    private func versionRow(_ item: Recipe, number: Int, current: Bool) -> some View {
+        let title = item.revisionOf == nil ? "Исходный" : item.revisionNote ?? "Вариант \(number)"
+        return Button { if !current { openRecipe(item) } } label: {
+            HStack(spacing: 12) {
+                Text(item.revisionOf == nil ? "0" : "\(number)")
+                    .font(RecipeStyle.font(12, relativeTo: .caption, weight: .bold))
+                    .frame(width: 26, height: 26)
+                    .overlay { Circle().strokeBorder(current ? RecipeStyle.accentLine : RecipeStyle.line) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(RecipeStyle.font(14, relativeTo: .subheadline, weight: .semibold))
+                    if current {
+                        Text("Сейчас открыт").font(RecipeStyle.font(12, relativeTo: .caption)).opacity(0.75)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if !current {
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(RecipeStyle.muted)
+                }
+            }
+            .foregroundStyle(current ? RecipeStyle.accentInk : RecipeStyle.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .background(current ? RecipeStyle.accentSoft : .clear)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Версия: " + title)
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 
     private var introduction: some View {
@@ -383,7 +487,9 @@ struct RecipeView: View {
             RecipeEyebrow(title: recipe.categoryLine + " · " + recipe.difficulty)
             HStack(spacing: 6) {
                 Circle().frame(width: 6, height: 6).accessibilityHidden(true)
-                Text(recipe.isGenerated ? "Сгенерировано ИИ" : recipe.source == "local" ? "Встроенный рецепт" : "Готовый рецепт приложения")
+                Text(recipe.isGenerated ? "Сгенерировано ИИ" : recipe.source == "own" ? "Мой рецепт"
+                     : recipe.source == "shared" ? "Рецептом поделились"
+                     : recipe.source == "local" ? "Встроенный рецепт" : "Готовый рецепт приложения")
             }
             .font(RecipeStyle.font(11, relativeTo: .caption, weight: .semibold))
             .foregroundStyle(RecipeStyle.accentInk)
@@ -404,6 +510,14 @@ struct RecipeView: View {
                 Text("Исходный запрос · " + request.text)
                     .font(RecipeStyle.font(13, relativeTo: .footnote))
                     .foregroundStyle(RecipeStyle.muted)
+            }
+            if let source = recipe.sourceUrl.flatMap(URL.init(string:)), ["http", "https"].contains(source.scheme ?? ""),
+               let host = source.host() {
+                Link(destination: source) {
+                    Text("Источник: " + host.replacingOccurrences(of: "www.", with: ""))
+                }
+                .font(RecipeStyle.font(13, relativeTo: .footnote))
+                .tint(RecipeStyle.accentInk)
             }
             if !model.settings.kitchen.allergies.isEmpty {
                 Label("Перед готовкой проверь ингредиенты, состав и предупреждения о следах аллергенов на упаковках.",
@@ -496,7 +610,25 @@ struct RecipeView: View {
 
     private var ingredients: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("Ингредиенты")
+            HStack(alignment: .firstTextBaseline) {
+                sectionTitle("Ингредиенты")
+                Spacer(minLength: 8)
+                if watchReady {
+                    Button {
+                        sentToWatch = WatchSync.shared.sendShopping(recipe, servings: servings)
+                    } label: {
+                        Label(sentToWatch ? "На часах" : "На часы", systemImage: sentToWatch ? "checkmark" : "applewatch")
+                            .font(RecipeStyle.font(13, relativeTo: .footnote, weight: .semibold))
+                            .foregroundStyle(RecipeStyle.accentInk)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .modifier(RecipeOutline(surface: RecipeStyle.accentSoft, border: RecipeStyle.accentLine, radius: 18))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(sentToWatch)
+                    .accessibilityLabel(sentToWatch ? "Список отправлен на часы" : "Отправить список продуктов на часы")
+                }
+            }
             ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(item.name)
@@ -524,16 +656,39 @@ struct RecipeView: View {
         VStack(alignment: .leading, spacing: 10) {
             sectionTitle(title)
             ForEach(Array(steps.enumerated()), id: \.offset) { index, text in
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text((index + 1).formatted() + ".").monospacedDigit()
-                    Text(text)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Text((index + 1).formatted() + ".").monospacedDigit()
+                        Text(text)
+                    }
+                    .font(RecipeStyle.font(14))
+                    .foregroundStyle(RecipeStyle.ink)
+                    .lineSpacing(5)
+                    .accessibilityElement(children: .combine)
+                    StepTimerButtons(text: text, context: recipe.title)
+                        .padding(.leading, 20)
                 }
-                .font(RecipeStyle.font(14))
-                .foregroundStyle(RecipeStyle.ink)
-                .lineSpacing(5)
-                .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private var cookButton: some View {
+        Button { cooking = true } label: {
+            HStack(spacing: 10) {
+                Image("RecipePot")
+                Text("Начать готовить").font(RecipeStyle.font(16, relativeTo: .headline, weight: .bold))
+            }
+            .foregroundStyle(RecipeStyle.primaryInk)
+            .padding(.horizontal, 22)
+            .frame(minHeight: 52)
+            .background(RecipeStyle.primary, in: .capsule)
+            .overlay { Capsule().strokeBorder(RecipeStyle.accentLine) }
+            .contentShape(.capsule)
+            .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Пошаговый режим, экран не гаснет")
+        .padding(.bottom, 10)
     }
 
 }
