@@ -15,6 +15,7 @@ import { effectiveDiets, matchesKitchenDiet, nutritionDietLabels } from './food-
 import { kitchenList, matchingAllergy, missingKitchenEquipment, recipeAllergy } from './kitchen-preferences.mjs';
 import { findProductOptions, storeProductHint } from './catalog-matching.mjs';
 import { fetchRecipeSource, importSourceLimit } from './recipe-import.mjs';
+import { ZovqShop, isZovqAddressId, isZovqProductId } from './zovq-shop.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4173);
@@ -81,6 +82,7 @@ const storeRoutes = new Set([
   '/api/products/search', '/api/products/options', '/api/cart/get', '/api/cart/add', '/api/cart/remove', '/api/cart/quantity',
   '/api/store/link/status', '/api/store/link/remove',
 ]);
+const shopIds = new Set(['yerevan-city', 'zovq']);
 const recipeRoutes = new Set(['/api/recipes/generate', '/api/recipes/from-pantry', '/api/recipes/import', '/api/recipes/illustration']);
 
 const recipeJsonSchema = {
@@ -371,8 +373,8 @@ function shopSessionFile(session) {
   return join(session.homeDir, '.yerevan-city-mcp', 'session.json');
 }
 
-function withAccountStore(owner, handle) {
-  const uid = owner.uid;
+function withAccountStore(owner, handle, shop = 'yerevan-city') {
+  const uid = shop === 'yerevan-city' ? owner.uid : shop + ':' + owner.uid;
   const previous = accountStoreQueue.get(uid);
   const request = Promise.resolve(previous).catch(() => {}).then(async () => {
     let session = accountStoreSessions.get(uid);
@@ -1349,7 +1351,8 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
   }
   if (req.url === '/api/store/link/status') {
     const link = storeLinks.session(owner, record);
-    sendJson(res, 200, {linked:Boolean(link), expired:link?.expired === true, phoneSuffix:link?.phone.slice(-4) || ''});
+    const phoneSuffix = link?.phone.slice(-4) || '';
+    sendJson(res, 200, {linked:Boolean(link), expired:link?.expired === true, phoneSuffix, accountHint:phoneSuffix ? '•••• ' + phoneSuffix : ''});
     return;
   }
   if (owner && req.url !== '/api/login/request' && req.url !== '/api/login/confirm') {
@@ -1510,6 +1513,193 @@ async function handleStoreRequest(req, res, session, body, browserSessionId, own
   }
 }
 
+function maskedEmail(email) {
+  const [name, domain] = String(email || '').split('@');
+  return name && domain ? name.slice(0, 2) + '•••@' + domain : '';
+}
+
+function zovqId(value, label) {
+  const id = String(value ?? '').trim().toLowerCase();
+  if (!isZovqProductId(id)) throw new HttpError(400, `Проверь поле «${label}».`);
+  return id;
+}
+
+function zovqAddress(value) {
+  const id = String(value ?? '').trim().toLowerCase();
+  if (!isZovqAddressId(id)) throw new HttpError(400, 'Проверь поле «адрес доставки».');
+  return id;
+}
+
+async function zovqCall(action) {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    const status = Number(error?.status);
+    if (status === 401) throw new HttpError(401, 'Сессия Zovq завершилась. Войди в магазин снова.');
+    throw new HttpError([400, 503].includes(status) ? status : 502, error?.message || 'Не удалось связаться с Zovq.');
+  }
+}
+
+// Returns a signed-in Zovq client: guests keep the one they signed in with on this browser, linked
+// accounts sign in again with the stored credentials whenever the store session has ended.
+async function zovqClient(session, owner, record) {
+  if (owner) {
+    const link = storeLinks.session(owner, record, 'zovq');
+    if (!link) throw new HttpError(401, 'Привяжи Zovq в своём аккаунте.');
+    if (session.zovq && session.zovqEmail === link.email && await zovqCall(() => session.zovq.signedIn())) return session.zovq;
+    const client = new ZovqShop();
+    await zovqCall(() => client.login(link.email, link.password)).catch(error => {
+      if (error.status === 401) throw new HttpError(401, 'Zovq не принял сохранённый пароль. Войди в магазин снова.');
+      throw error;
+    });
+    Object.assign(session, {zovq:client, zovqEmail:link.email});
+    return client;
+  }
+  if (!session.zovq) throw new HttpError(401, 'Войди в Zovq.');
+  if (!await zovqCall(() => session.zovq.signedIn())) {
+    session.zovq = null;
+    throw new HttpError(401, 'Сессия Zovq завершилась. Войди в магазин снова.');
+  }
+  return session.zovq;
+}
+
+async function handleZovqRequest(req, res, session, body, browserSessionId, owner) {
+  const record = owner && req.url !== '/api/login/confirm' ? await storeLinks.load(owner, 'zovq') : null;
+  if (req.url === '/api/store/link/remove') {
+    await storeLinks.unlink(owner, record, 'zovq');
+    session.zovq = null;
+    sendJson(res, 200, {linked:false});
+    return;
+  }
+  if (req.url === '/api/store/link/status') {
+    const link = storeLinks.session(owner, record, 'zovq');
+    sendJson(res, 200, {linked:Boolean(link), expired:false, phoneSuffix:'', accountHint:maskedEmail(link?.email)});
+    return;
+  }
+  if (req.url === '/api/login/request') throw new HttpError(400, 'В Zovq входят по почте и паролю.');
+  if (req.url === '/api/login/confirm') {
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/u.test(email) || email.length > 254 || !password || password.length > 200) {
+      throw new HttpError(400, 'Проверь почту и пароль Zovq.');
+    }
+    enforceRateLimit(`zovq-login-ip:${clientIp(req)}`, 10, 60 * 60 * 1000, 'Слишком много попыток входа с этого подключения. Попробуй позже.');
+    enforceRateLimit(`zovq-login:${browserSessionId}`, 5, 10 * 60 * 1000, 'Слишком много попыток. Попробуй войти позже.');
+    const client = new ZovqShop();
+    await zovqCall(() => client.login(email, password)).catch(error => {
+      if (error.status === 401) throw new HttpError(401, 'Zovq не принял почту или пароль.');
+      throw error;
+    });
+    if (owner) await storeLinks.save(owner, await storeLinks.load(owner, 'zovq'), {email, password}, 'zovq');
+    Object.assign(session, {zovq:client, zovqEmail:email});
+    sendJson(res, 200, {connected:true, linked:Boolean(owner)});
+    return;
+  }
+
+  const client = await zovqClient(session, owner, record);
+  const withAddress = async () => {
+    if (body.addressId != null) await zovqCall(() => client.useAddress(zovqAddress(body.addressId)));
+  };
+  const search = (query, page) => zovqCall(() => client.search(query, page));
+
+  if (req.url === '/api/session/check') {
+    const addresses = await zovqCall(() => client.addresses());
+    sendJson(res, 200, {addresses});
+    return;
+  }
+  if (req.url === '/api/products/search') {
+    const query = String(body.query || '').trim();
+    if (!query || query.length > 100) throw new HttpError(400, 'Укажи продукт для поиска.');
+    const page = Math.min(5, Math.max(1, Number(body.page) || 1));
+    enforceRateLimit(`zovq-search:${browserSessionId}`, 240, 10 * 60 * 1000, 'Слишком много запросов к каталогу. Попробуй позже.');
+    await withAddress();
+    sendJson(res, 200, await search(query, page));
+    return;
+  }
+  if (req.url === '/api/products/options') {
+    const name = String(body.name || '').trim();
+    const unit = String(body.unit || '').trim();
+    const amount = Number(body.amount);
+    if (!name || name.length > 80 || !unit || unit.length > 18 || !Number.isFinite(amount) || amount <= 0 || amount > 40000) {
+      throw new HttpError(400, 'Проверь название и количество ингредиента.');
+    }
+    const {allergies} = kitchenPreferences({allergies:body.allergies});
+    if (matchingAllergy(allergies, [name])) {
+      sendJson(res, 200, {products:[], hint:'В ингредиенте есть совпадение с аллергией в настройках.'});
+      return;
+    }
+    enforceRateLimit(`product-options:${browserSessionId}`, 60, 10 * 60 * 1000, 'Слишком много запросов к каталогу. Попробуй позже.');
+    await withAddress();
+    const item = {name, unit, amount};
+    let sessionError;
+    const [, products, info] = await findProductOptions(item, String(body.recipeTitle || '').slice(0, 100), 1, allergies, async (query, page) => {
+      try {
+        return await search(query, page);
+      } catch (error) {
+        if (error.status === 401) sessionError = error;
+        throw error;
+      }
+    }, AbortSignal.timeout(25000));
+    if (sessionError) throw sessionError;
+    if (!products.length && info.error && !info.catalogCount) throw new HttpError(502, 'Не удалось проверить каталог магазина.');
+    sendJson(res, 200, {products, hint:storeProductHint(item, products)});
+    return;
+  }
+
+  if (req.url === '/api/cart/get') {
+    zovqAddress(body.addressId);
+    await withAddress();
+    sendJson(res, 200, {...await zovqCall(() => client.cart()), removedMissing:[]});
+    return;
+  }
+
+  if (req.url === '/api/cart/add' || req.url === '/api/cart/quantity') {
+    const productId = zovqId(body.productId, 'товар');
+    zovqAddress(body.addressId);
+    // Loose goods are sold by the whole kilogram, so a weight becomes a number of kilograms.
+    const weighed = body.grams !== undefined;
+    const requested = weighed ? asPositiveInt(body.grams, 'вес в граммах') : asPositiveInt(body.count, 'количество');
+    const units = weighed ? Math.ceil(requested / 1000) : requested;
+    if (units > 999) throw new HttpError(400, 'Проверь количество товара.');
+    await withAddress();
+    const changing = req.url === '/api/cart/quantity';
+    const before = await zovqCall(() => client.cart());
+    const existing = before.items.find(item => item.id === productId);
+    let previousUnits = 0;
+    if (changing) {
+      previousUnits = Number(existing?.count);
+      const previous = Number(existing?.isKilogram ? existing.weight : existing?.count);
+      if (!existing || !Number.isInteger(previousUnits) || previousUnits <= 0 || previous !== Number(body.previousQuantity)) {
+        throw new HttpError(409, 'Состав корзины изменился. Обнови корзину и попробуй ещё раз.');
+      }
+      if (existing.availableCount > 0 && units > existing.availableCount) throw new HttpError(409, 'По этому адресу доступно меньше товара.');
+    }
+    await zovqCall(() => existing ? client.setQuantity(productId, units) : client.add(productId, units));
+    const cart = await zovqCall(() => client.cart());
+    const line = cart.items.find(item => item.id === productId);
+    if (!line || line.isMissing || line.count < units) {
+      // Zovq caps a line at the branch's stock; put the cart back the way it was and report the limit.
+      await zovqCall(() => previousUnits > 0 ? client.setQuantity(productId, previousUnits) : client.remove(productId)).catch(() => {});
+      throw new HttpError(409, 'Магазин не подтвердил нужное количество по указанному адресу.', {
+        code:'store_unavailable', missingItem:line ? {...line, isMissing:true} : {id:productId, isMissing:true},
+      });
+    }
+    if (changing) sendJson(res, 200, cart);
+    else sendJson(res, 200, {addedItem:line, totalPrice:cart.totalPrice, deliveryFee:cart.deliveryFee});
+    return;
+  }
+
+  if (req.url === '/api/cart/remove') {
+    const productId = zovqId(body.productId, 'товар');
+    zovqAddress(body.addressId);
+    await withAddress();
+    await zovqCall(() => client.remove(productId));
+    sendJson(res, 200, {...await zovqCall(() => client.cart()), removedMissing:[]});
+    return;
+  }
+}
+
 const server = createServer(async (req, res) => {
   removeIdleSessions();
   try {
@@ -1590,12 +1780,16 @@ const server = createServer(async (req, res) => {
     const body = await readJson(req);
 
     if (storeRoutes.has(req.url)) {
+      // Requests without a store name come from clients that only know Yerevan City.
+      const shopId = body.shop ?? 'yerevan-city';
+      if (!shopIds.has(shopId)) throw new HttpError(400, 'Неизвестный магазин.');
+      const handle = shopId === 'zovq' ? handleZovqRequest : handleStoreRequest;
       if (req.headers.authorization || req.url.startsWith('/api/store/link/')) {
         if (!storeLinks) throw new HttpError(503, 'Привязка магазина временно недоступна.');
         const owner = await storeLinks.account(req.headers.authorization);
-        await withAccountStore(owner, shop => handleStoreRequest(req, res, shop, body, session.id, owner));
+        await withAccountStore(owner, shop => handle(req, res, shop, body, session.id, owner), shopId);
       } else {
-        await handleStoreRequest(req, res, session, body, session.id);
+        await handle(req, res, session, body, session.id);
       }
       return;
     }
