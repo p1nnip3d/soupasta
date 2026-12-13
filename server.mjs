@@ -1730,7 +1730,9 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
+    // Links opened from Telegram or Instagram carry tracking parameters (?fbclid=…, ?utm_source=…),
+    // so the page is matched by its path alone.
+    if (req.method === 'GET' && (staticPath === '/' || staticPath === '/index.html')) {
       const html = await readFile(join(here, 'index.html'), 'utf8');
       const session = pageSession(req, res);
       const page = html.replace(/(["'])(\/[\w-]+\.(?:mjs|css))\1/gu,
@@ -1750,13 +1752,20 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === 'GET' && req.url === '/healthz') {
+    if (req.method === 'GET' && staticPath === '/healthz') {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end('ok');
       return;
     }
 
     if (!req.url?.startsWith('/api/')) {
+      // A browser asking for an unknown page (an old or mangled link) goes to the start page;
+      // the browser keeps any #… part of the link, so a shared recipe still opens.
+      if (req.method === 'GET' && staticPath !== '/' && String(req.headers.accept || '').includes('text/html')) {
+        res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
       sendJson(res, 404, { error: 'Страница не найдена.' });
       return;
     }
