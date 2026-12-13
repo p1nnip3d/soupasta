@@ -20,31 +20,28 @@ enum WatchPalette {
 
 struct WatchRootView: View {
     @Environment(WatchStore.self) private var store
+    @State private var path: [Route] = []
+
+    enum Route: Hashable { case cooking, shopping, timers }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     if let recipe = store.recipe {
-                        NavigationLink {
-                            CookingView(recipe: recipe)
-                        } label: {
+                        NavigationLink(value: Route.cooking) {
                             row(icon: "frying.pan.fill", title: "Готовить", detail: recipe.title)
                         }
                     } else {
                         row(icon: "frying.pan", title: "Готовить", detail: "Открой рецепт на iPhone")
                             .foregroundStyle(.secondary)
                     }
-                    NavigationLink {
-                        ShoppingView()
-                    } label: {
+                    NavigationLink(value: Route.shopping) {
                         let left = store.shopping.filter { !$0.taken }.count
                         row(icon: "cart.fill", title: "Покупки",
                             detail: store.shopping.isEmpty ? "Список пуст" : left == 0 ? "Всё взято" : "Осталось \(left)")
                     }
-                    NavigationLink {
-                        TimersView()
-                    } label: {
+                    NavigationLink(value: Route.timers) {
                         row(icon: "timer", title: "Таймеры", detail: timersDetail)
                     }
                 } header: {
@@ -55,6 +52,25 @@ struct WatchRootView: View {
                     .textCase(nil)
                 }
             }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .cooking:
+                    if let recipe = store.recipe { CookingView(recipe: recipe) }
+                case .shopping: ShoppingView()
+                case .timers: TimersView()
+                }
+            }
+        }
+        // Cooking mode on the phone opens it here too, and closing it there closes it here.
+        .onAppear { followPhone(store.cookingStep != nil) }
+        .onChange(of: store.cookingStep != nil) { _, cooking in followPhone(cooking) }
+    }
+
+    private func followPhone(_ cooking: Bool) {
+        if cooking, store.recipe != nil, path != [.cooking] {
+            path = [.cooking]
+        } else if !cooking, path.contains(.cooking) {
+            path = []
         }
     }
 

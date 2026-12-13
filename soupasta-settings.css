@@ -317,7 +317,8 @@
 
 .humanized-ui .home-hero {
   align-content: start;
-  padding-block-start: clamp(24px, (100svh - 620px) / 2, 152px);
+  /* Centred on tall screens, but never so low that the last row slips under the tab bar. */
+  padding-block-start: clamp(12px, (100svh - 780px) / 2, 152px);
   overflow-anchor: none;
 }
 .humanized-ui .recipe-entry-card .recipe-mode-switch {
@@ -356,15 +357,6 @@
   opacity: 1;
 }
 #recipeEntry[data-recipe-mode='dish'] #pantryForm { visibility: hidden; }
-.recipe-entry-card .recipe-entry-suggestions {
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-  max-width: 100%;
-  padding-block: 2px 5px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.recipe-entry-suggestions > * { flex: none; }
 .recipe-entry-form #ingredientInput {
   field-sizing: content;
   height: auto;
@@ -561,10 +553,14 @@
 #weeklyCity { scroll-margin-top: 104px; }
 
 @media (max-width: 540px) and (max-height: 740px) {
-  .humanized-ui .home-hero { padding-block-start: 6px; }
+  .humanized-ui .home-hero { padding-block: 6px 0; }
   .humanized-ui .home-hero .home-hero-art { width: 44px; margin-block-end: 6px; }
   .humanized-ui .home-hero h1 { font-size: clamp(30px, 8vw, 38px); margin-block-end: 8px; }
   .home-mood { margin-block-start: 8px; }
+  /* On a short screen (Safari with its toolbars) the field's placeholder says enough. */
+  .humanized-ui .home-hero .home-intro,
+  .humanized-ui .recipe-entry-card .recipe-mode-hint { display: none; }
+  .humanized-ui .recipe-entry-card .recipe-mode-switch { margin-block-end: 12px; }
 }
 
 [data-card-illustration], [data-dish-illustration] { display: grid; place-items: center; }
@@ -656,18 +652,19 @@
   justify-content: center;
   font-size: 16px;
 }
-.humanized-ui .home-mood { flex-wrap: wrap; gap: 2px; margin-block: 6px 14px; }
+.humanized-ui .home-mood { flex-wrap: wrap; gap: 0; margin-block: 6px 14px; }
 .humanized-ui .home-mood .mood-action {
   position: relative;
   min-width: 0;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 6px;
+  gap: 5px;
   border: 0;
   border-radius: 10px;
   background: none;
   box-shadow: none;
   color: var(--accent-ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -922,8 +919,9 @@ body.is-cooking .timer-dock { bottom: calc(env(safe-area-inset-bottom) + 100px);
 [data-theme='dark'] .humanized-ui .favorite { background: var(--surface); border-color: var(--line); box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
 
 /* Recipe page: the shop is a section of the recipe, not a box inside a box inside a box.
+   Specific enough to win over the dark theme’s card backgrounds.
    One divider instead of nested frames; only the product cards keep their outline. */
-html .humanized-ui .recipe-details .shopping-box {
+html .humanized-ui .recipe-details .recipe-body .shopping-box {
   margin-top: 28px;
   padding: 24px 0 0;
   border: 0;
@@ -934,7 +932,7 @@ html .humanized-ui .recipe-details .shopping-box {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-html .humanized-ui .recipe-details :is(.store-auth, .store-connected, .store-cart) {
+html .humanized-ui .recipe-details .recipe-body :is(.store-auth, .store-connected, .store-cart) {
   padding: 0;
   border: 0;
   border-radius: 0;

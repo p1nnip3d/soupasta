@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The recipe's steps one per page; the Digital Crown moves between them.
+/// The recipe's steps one per page; the Digital Crown moves between them. The basket in the
+/// corner opens the ingredients from any step.
 struct CookingView: View {
     @Environment(WatchStore.self) private var store
     let recipe: WatchRecipe
@@ -36,30 +37,44 @@ struct CookingView: View {
             }
         }
         .tabViewStyle(.verticalPage)
+        .onAppear { followPhone() }
+        .onChange(of: store.cookingStep) { followPhone() }
         .navigationTitle(recipe.title)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    IngredientsView(recipe: recipe)
-                } label: {
-                    Image(systemName: "list.bullet")
+            if !recipe.ingredients.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        IngredientsList(recipe: recipe)
+                    } label: {
+                        Image(systemName: "basket")
+                    }
+                    .accessibilityLabel("Продукты")
                 }
-                .accessibilityLabel("Продукты")
             }
         }
     }
 }
 
-struct IngredientsView: View {
+extension CookingView {
+    /// Shows the step that is on the phone's screen while the phone is in cooking mode.
+    private func followPhone() {
+        guard let step = store.cookingStep, recipe.steps.indices.contains(step), step != index else { return }
+        withAnimation { index = step }
+    }
+}
+
+private struct IngredientsList: View {
     let recipe: WatchRecipe
 
     var body: some View {
         List(recipe.ingredients, id: \.self) { item in
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                Text(item.amount).font(.caption2).foregroundStyle(.secondary)
+                if !item.amount.isEmpty {
+                    Text(item.amount).font(.caption2).foregroundStyle(.secondary)
+                }
             }
         }
-        .navigationTitle("\(recipe.servings) порц.")
+        .navigationTitle("Продукты · \(recipe.servings) порц.")
     }
 }

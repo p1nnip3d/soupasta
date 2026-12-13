@@ -21,7 +21,10 @@ struct SouPastaApp: App {
                 .sensoryFeedback(.success, trigger: model.generationCompletionCount) { _, _ in
                     phase == .active
                 }
-                .task { WatchSync.shared.activate(timers: timers) }
+                .task {
+                    WatchSync.shared.activate(timers: timers)
+                    CookingActivity.endLeftovers()
+                }
                 .task { await model.restore() }
                 .onChange(of: phase) { _, phase in
                     if phase == .active {
@@ -394,7 +397,6 @@ struct HomeView: View {
     @State private var promptVisible = false
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var modeIndicator
-    @ScaledMetric(relativeTo: .subheadline) private var suggestionHeight = 46.0
     @State private var mode: RecipeRequest.Kind = .dish
     @State private var dish = ""
     @State private var pantry = ""
@@ -470,9 +472,6 @@ struct HomeView: View {
                                 }
                                 .transition(.opacity.combined(with: .offset(y: -6)))
                             }
-                        }
-                        if mode == .pantry {
-                            pantrySuggestions.transition(.opacity)
                         }
                         if !feedback.isEmpty {
                             Label(feedback, systemImage: "info.circle")
@@ -646,27 +645,6 @@ struct HomeView: View {
                     .transition(.opacity)
             }
         }
-    }
-
-    private var pantrySuggestions: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(["яйца", "помидоры", "картофель", "курица"], id: \.self) { item in
-                    let selected = pantry.ingredientList.contains(item)
-                    Button(item) {
-                        var items = pantry.ingredientList
-                        if selected { items.removeAll { $0 == item } }
-                        else { items.append(item) }
-                        pantry = items.joined(separator: ", ")
-                    }
-                    .buttonStyle(StoreButtonStyle(selected: selected))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-        .frame(height: suggestionHeight)
-        .accessibilityLabel("Добавить продукты")
     }
 
     private var moodActions: some View {

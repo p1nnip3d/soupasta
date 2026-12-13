@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-private enum Palette {
+enum Palette {
     static let primary = Color(red: 0xf7 / 255, green: 0xc3 / 255, blue: 0x42 / 255)
     static let primaryInk = Color(red: 0x51 / 255, green: 0x27 / 255, blue: 0x0f / 255)
     static let paper = Color(red: 0xff / 255, green: 0xfd / 255, blue: 0xf8 / 255)
@@ -97,7 +97,7 @@ private struct LockScreenTimer: View {
 }
 
 /// The SouPasta chef star, drawn crisp at any size.
-private struct Mascot: View {
+struct Mascot: View {
     var body: some View {
         Image("Mascot")
             .resizable()

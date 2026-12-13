@@ -9,6 +9,8 @@ import WatchKit
 @Observable
 final class WatchStore: NSObject {
     private(set) var recipe: WatchRecipe?
+    /// The step on the phone's screen while it is in cooking mode; nil otherwise.
+    private(set) var cookingStep: Int?
     private(set) var timers: [WatchTimer] = []
     private(set) var shopping: [WatchShoppingItem] = []
 
@@ -109,6 +111,7 @@ final class WatchStore: NSObject {
 
     fileprivate func receive(state: WatchState) {
         recipe = state.recipe
+        cookingStep = state.recipe == nil ? nil : state.cookingStep
         // Keep timers just started here until the phone confirms them.
         let pending = timers.filter { local in
             !state.timers.contains { $0.id == local.id } && local.endsAt > .now && Date.now.timeIntervalSince(local.endsAt.addingTimeInterval(-TimeInterval(local.seconds))) < 10
@@ -123,6 +126,7 @@ final class WatchStore: NSObject {
     }
 
     private func saveState() {
+        // The cooking step is not kept: after a relaunch the phone sends it again if still cooking.
         if let data = try? JSONEncoder().encode(WatchState(recipe: recipe, timers: timers)) { defaults.set(data, forKey: "state") }
     }
 
@@ -156,6 +160,11 @@ extension WatchStore: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         let incoming = Incoming.from(applicationContext)
+        Task { @MainActor in self.handle(incoming) }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        let incoming = Incoming.from(message)
         Task { @MainActor in self.handle(incoming) }
     }
 
