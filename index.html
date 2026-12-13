@@ -1966,6 +1966,10 @@
         '.ii...ii..i.', '.i...ii.....', '.i..ii......', '.i.......i..',
         '.i.......i..', '.iiiiiiiii..',
       ],
+      share: [
+        '.....ii.....', '....iiii....', '...iiiiii...', '..ii.ii.ii..', '.....ii.....', '.....ii.....',
+        'ii...ii...ii', 'ii........ii', 'ii........ii', 'ii........ii', 'iiiiiiiiiiii', 'iiiiiiiiiiii',
+      ],
       close: [
         'ii......ii', '.ii....ii.', '..ii..ii..', '...iiii...', '....ii....',
         '....ii....', '...iiii...', '..ii..ii..', '.ii....ii.', 'ii......ii',
@@ -2871,7 +2875,10 @@
       recipeDetails.innerHTML = `
         <article class="recipe-sheet">
         <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}">
-          <button class="favorite glass-surface" data-favorite="${escapeHtml(currentRecipe.id)}" aria-pressed="${saved.has(currentRecipe.id)}" aria-label="Сохранить рецепт">${pixelIcon('heart')}</button>
+          <div class="recipe-cover-actions">
+            <button type="button" class="favorite glass-surface recipe-share" data-recipe-share aria-label="Поделиться рецептом" title="Поделиться рецептом">${pixelIcon('share')}</button>
+            <button class="favorite glass-surface" data-favorite="${escapeHtml(currentRecipe.id)}" aria-pressed="${saved.has(currentRecipe.id)}" aria-label="Сохранить рецепт">${pixelIcon('heart')}</button>
+          </div>
           <div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div>
         </div>
         <div class="recipe-body">
@@ -2887,7 +2894,7 @@
           ${recipeVersionsHtml(currentRecipe)}
           <div class="servings-row"><span>Порции</span><span class="serving-control"><button data-serve="-1" aria-label="Меньше порций">${pixelIcon('minus')}</button><b>${currentServings}</b><button data-serve="1" aria-label="Больше порций">${pixelIcon('plus')}</button></span></div>
           ${needsTextRepair ? '' : `<button type="button" class="cook-start" data-cook-start>${pixelIcon('cookingPot')}<span>Начать готовить</span><span class="visually-hidden">: по шагам, экран не гаснет</span></button>`}
-          <div class="recipe-share-row"><button type="button" class="recipe-share" data-recipe-share>${pixelIcon('external')}<span>Поделиться рецептом</span></button><span class="recipe-share-status" data-share-status role="status"></span></div>
+          <p class="recipe-share-status" data-share-status role="status"></p>
           ${nutrients ? `<section class="recipe-nutrition"><h3>Примерное КБЖУ на порцию</h3><p>${nutritionText(nutrients)}</p><small>${nutrients.missing ? 'Пока без расчёта: '+escapeHtml(nutrients.missingIngredients.join(', '))+'.' : 'Примерно, по весу ингредиентов.'}</small></section>` : ''}
           <section class="recipe-estimate" data-recipe-cost aria-label="Примерная стоимость рецепта" role="status"></section>
           <div class="recipe-columns"><section><h3>Ингредиенты</h3><ul class="ingredient-list">${currentRecipe.ingredients.map(item=>`<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatAmount(item.amount,item.unit,scale))}</span></li>`).join('')}</ul></section>
