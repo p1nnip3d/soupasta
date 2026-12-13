@@ -1,12 +1,37 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 const phonePattern = /^\+374\d{8}$/;
-const sessionDomain = Buffer.from('soupasta:yerevan-city:v1:');
+const emailPattern = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/u;
 
-function shopSession(value) {
-  if (!phonePattern.test(value?.phone || '') || typeof value.userToken !== 'string'
-    || !value.userToken || value.userToken.length > 12000 || /\s/u.test(value.userToken)) return null;
-  return {phone:value.phone, userToken:value.userToken};
+// Each store keeps its own Firestore document and encryption domain, so a record of one store can never
+// be read as another store's login.
+const shops = {
+  'yerevan-city': {
+    domain:Buffer.from('soupasta:yerevan-city:v1:'),
+    session(value) {
+      if (!phonePattern.test(value?.phone || '') || typeof value.userToken !== 'string'
+        || !value.userToken || value.userToken.length > 12000 || /\s/u.test(value.userToken)) return null;
+      return {phone:value.phone, userToken:value.userToken};
+    },
+    expired:session => expired(session.userToken),
+  },
+  // Zovq signs in with an email and a password and its storefront sessions end after a short idle time,
+  // so the server keeps the encrypted credentials to sign in again for the account owner.
+  zovq: {
+    domain:Buffer.from('soupasta:zovq:v1:'),
+    session(value) {
+      if (!emailPattern.test(value?.email || '') || value.email.length > 254 || typeof value.password !== 'string'
+        || !value.password || value.password.length > 200) return null;
+      return {email:value.email, password:value.password};
+    },
+    expired:() => false,
+  },
+};
+
+function shopConfig(shop) {
+  const config = Object.hasOwn(shops, shop) ? shops[shop] : null;
+  if (!config) throw new Error('Unknown store ' + shop);
+  return config;
 }
 
 function expired(jwt) {
@@ -26,25 +51,25 @@ export function createStoreLinks(firebase, encodedKey, HttpError) {
     + '/databases/(default)/documents/users/';
   const identities = new Map();
 
-  function aad(uid) {
-    return Buffer.concat([sessionDomain, Buffer.from(firebase.projectId + '/' + uid)]);
+  function aad(uid, shop) {
+    return Buffer.concat([shopConfig(shop).domain, Buffer.from(firebase.projectId + '/' + uid)]);
   }
-  function encrypt(uid, session) {
+  function encrypt(uid, session, shop) {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
-    cipher.setAAD(aad(uid));
+    cipher.setAAD(aad(uid, shop));
     const data = Buffer.concat([cipher.update(JSON.stringify(session), 'utf8'), cipher.final()]);
     return 'v1.' + Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64url');
   }
-  function decrypt(uid, ciphertext) {
+  function decrypt(uid, ciphertext, shop) {
     try {
       if (typeof ciphertext !== 'string' || !/^v1\.[A-Za-z0-9_-]{39,24000}$/.test(ciphertext)) throw Error();
       const bytes = Buffer.from(ciphertext.slice(3), 'base64url');
       const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
-      decipher.setAAD(aad(uid));
+      decipher.setAAD(aad(uid, shop));
       decipher.setAuthTag(bytes.subarray(12, 28));
       const data = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
-      const session = shopSession(JSON.parse(data.toString('utf8')));
+      const session = shopConfig(shop).session(JSON.parse(data.toString('utf8')));
       if (session) return session;
     } catch {
       // An unreadable record cannot authorize a store request.
@@ -95,8 +120,9 @@ export function createStoreLinks(firebase, encodedKey, HttpError) {
     }
   }
 
-  async function firestore(owner, method, updateTime, fields) {
-    const url = new URL(documentBase + encodeURIComponent(owner.uid) + '/storeConnections/yerevan-city');
+  async function firestore(owner, shop, method, updateTime, fields) {
+    shopConfig(shop);
+    const url = new URL(documentBase + encodeURIComponent(owner.uid) + '/storeConnections/' + shop);
     if (method !== 'GET') {
       if (updateTime) url.searchParams.set('currentDocument.updateTime', updateTime);
       else if (method === 'PATCH') url.searchParams.set('currentDocument.exists', 'false');
@@ -117,24 +143,24 @@ export function createStoreLinks(firebase, encodedKey, HttpError) {
 
   return {
     account,
-    async load(owner) {
-      const doc = await firestore(owner, 'GET');
+    async load(owner, shop = 'yerevan-city') {
+      const doc = await firestore(owner, shop, 'GET');
       return doc && {ciphertext:doc.fields?.ciphertext?.stringValue, updateTime:doc.updateTime};
     },
-    session(owner, record) {
+    session(owner, record, shop = 'yerevan-city') {
       if (!record) return null;
-      const session = decrypt(owner.uid, record.ciphertext);
-      return {...session, expired:expired(session.userToken)};
+      const session = decrypt(owner.uid, record.ciphertext, shop);
+      return {...session, expired:shopConfig(shop).expired(session)};
     },
-    async save(owner, current, value) {
-      const session = shopSession(value);
-      if (!session) throw new HttpError(502, 'Магазин не вернул действующую сессию. Запроси новый код.');
-      await firestore(owner, 'PATCH', current?.updateTime, {
-        ciphertext:{stringValue:encrypt(owner.uid, session)},
+    async save(owner, current, value, shop = 'yerevan-city') {
+      const session = shopConfig(shop).session(value);
+      if (!session) throw new HttpError(502, 'Магазин не вернул действующую сессию. Войди в магазин снова.');
+      await firestore(owner, shop, 'PATCH', current?.updateTime, {
+        ciphertext:{stringValue:encrypt(owner.uid, session, shop)},
       });
     },
-    async unlink(owner, current) {
-      if (current) await firestore(owner, 'DELETE', current.updateTime);
+    async unlink(owner, current, shop = 'yerevan-city') {
+      if (current) await firestore(owner, shop, 'DELETE', current.updateTime);
     },
   };
 }

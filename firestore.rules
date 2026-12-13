@@ -13,9 +13,9 @@ service cloud.firestore {
         && request.resource.data.payload.size() <= 180000;
       allow update: if verifiedOwner(uid) && request.resource.data == resource.data;
     }
-    match /users/{uid}/storeConnections/yerevan-city {
-      allow get, delete: if verifiedOwner(uid);
-      allow create, update: if verifiedOwner(uid)
+    match /users/{uid}/storeConnections/{shop} {
+      allow get, delete: if verifiedOwner(uid) && shop in ['yerevan-city', 'zovq'];
+      allow create, update: if verifiedOwner(uid) && shop in ['yerevan-city', 'zovq']
         && request.resource.data.keys().hasOnly(['ciphertext'])
         && request.resource.data.ciphertext is string
         && request.resource.data.ciphertext.size() <= 24003

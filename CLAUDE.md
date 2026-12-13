@@ -5,17 +5,21 @@ The owner is not a programmer: explain things in Russian, simply, with the gist 
 
 ## Rules from the owner
 
-- The project lives on the owner's Mac in this folder. It is a git repository (`p1nnip3d/soupasta`, branch `main`).
+- The project lives on the owner's Mac in this folder. It is a git repository (`p1nnip3d/soupasta`).
   Render deploys `main` to the public site automatically.
-- Make and check every change locally first: the local server and the iOS app built in Xcode.
-  Commit to `main` and push **only** when the owner says «выкладываем» (or clearly asks to publish).
+- Work on a branch, never on `main`: `local-dev` on the Mac; cloud sessions push to their own `claude/...` branch.
+  Make and check every change locally first: the local server and the iOS/watch apps built in Xcode.
+  Merge into `main` and push **only** when the owner says «выкладываем» / «выкати в паблик» (or clearly asks to publish).
 - Never put `.env`, keys or passwords (OpenRouter and others) into git. The public site's OpenRouter key lives in Render's secrets.
-- Every user has their own store session; each needs their own Yerevan City account.
-- The iOS app always talks to the public server (`https://soupasta.onrender.com/api/mobile/` in `ios/SouPasta/Services.swift`). Keep it that way.
+- Every user has their own store session; each needs their own store account.
+- The iOS app talks to the public server (`https://soupasta.onrender.com/`) so it works away from home. Keep it that way.
+  Debug builds only have a switch in Profile → «Локальный сервер (Mac)» that points the app at `npm start` on the Mac,
+  to try server changes before publishing. The Mac's name is in `ios/Config/Local.xcconfig` (not committed).
 - Every change goes to both the website and the iOS app (and the watch app where it applies).
 - After every iOS change: build, install and launch on the owner's iPhone (and the watch app on the watch if it changed).
 - The web logo file stays as it is; only the iOS app icon was redrawn.
 - Editing `ios/SouPasta.xcodeproj/project.pbxproj` is allowed when a feature needs it.
+- Development and publishing steps for the owner: README, section «Разработка и публикация».
 
 ## Website
 
@@ -52,5 +56,8 @@ The owner is not a programmer: explain things in Russian, simply, with the gist 
 ## Stores
 
 - Yerevan City works through the `yerevan-city-mcp` package, one session per user (see `server.mjs`, `store-link.mjs`).
-- Next task: add Zovq (zovq.am) the same way as Yerevan City — SMS login, product search, cart — on the website and in the iOS app.
-  There is no ready-made package for Zovq. The cloud environment «soupasta» allows zovq.am.
+- Zovq (zovq.am, a Shopware shop) works without a package: `zovq-shop.mjs` (login with the site's email and password,
+  search, cart, addresses) and `zovq-names.mjs` (Armenian → Russian product names). Requests choose the shop with
+  `shop: "zovq"`; without it the server uses Yerevan City. The website and the iOS app both have the store switch.
+- Linking a store login to a SouPasta account needs the `storeConnections/{shop}` rule from `firestore.rules`
+  deployed with `firebase deploy --only firestore:rules`.

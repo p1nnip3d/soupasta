@@ -395,6 +395,7 @@
     .store-auth-title { margin: 0 0 9px; color: #495147; font-size: 12px; font-weight: 650; }
     .store-auth-note { margin: 0 0 10px; color: #858b82; font-size: 10px; line-height: 1.5; }
     .store-form { display: flex; flex-wrap: wrap; gap: 8px; }
+    .store-auth-note a { color: inherit; }
     .store-form input, .store-address-select, .product-quantity { min-height: 36px; padding: 7px 9px; border: 1px solid #dfe3db; border-radius: 7px; background: white; color: #454a42; font-size: 12px; }
     .store-form input { min-width: 190px; flex: 1; }
     .store-address-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 9px; margin-bottom: 10px; }
@@ -1749,7 +1750,7 @@
         <div data-week-result></div>
       </section>
       <section class="results cart-view" id="cartView" aria-labelledby="cartTitle" hidden>
-        <div class="results-top"><h1 id="cartTitle" tabindex="-1">Корзина</h1><p class="results-caption">Продукты из рецептов, добавленные в корзину Yerevan City.</p></div>
+        <div class="results-top"><h1 id="cartTitle" tabindex="-1">Корзина</h1><p class="results-caption" id="cartCaption">Продукты из рецептов, добавленные в корзину Yerevan City.</p></div>
         <div class="cart-panel" id="cartPanel" aria-label="Корзина продуктов"></div>
       </section>
     </main>
@@ -1793,7 +1794,7 @@
     </div>
     <div class="account-choices" role="group" aria-label="Выбери, куда войти">
       <button type="button" class="store-action" data-account-pane="app" aria-pressed="true" aria-controls="soupastaAccountPanel">SouPasta</button>
-      <button type="button" class="store-action" data-account-pane="store" aria-pressed="false" aria-controls="accountStoreSection">Yerevan City</button>
+      <button type="button" class="store-action" data-account-pane="store" aria-pressed="false" aria-controls="accountStoreSection">Магазин</button>
     </div>
     <section id="soupastaAccountPanel" aria-label="Аккаунт SouPasta">
     <p class="account-flow-note" id="accountFlowNote">Войди по почте, и история рецептов будет с тобой на любом устройстве.</p>
@@ -2151,6 +2152,19 @@
     const API_TOKEN = typeof __APP_API_TOKEN__ === 'undefined' ? '' : __APP_API_TOKEN__;
     const dishImageAvailable = '__DISH_IMAGE_ENABLED__' === 'true';
     const storeLinkAvailable = '__STORE_LINKING_ENABLED__' === 'true';
+    // Stores SouPasta can shop in. Yerevan City signs in by SMS, Zovq by email and password.
+    const shops = {
+      'yerevan-city': {name:'Yerevan City', login:'sms', site:'https://yerevan-city.am', catalog:'https://yerevan-city.am/shop/categories'},
+      zovq: {name:'Zovq', login:'password', site:'https://zovq.am/ru/account/address', catalog:'https://zovq.am/ru/'},
+    };
+    const shopChoiceKey = 'soupasta.shop';
+    let shopId = 'yerevan-city';
+    try {
+      const remembered = localStorage.getItem(shopChoiceKey);
+      if (remembered && Object.hasOwn(shops, remembered)) shopId = remembered;
+    } catch {}
+    const shopName = () => shops[shopId].name;
+    const passwordShop = () => shops[shopId].login === 'password';
     const dishImages = new Map();
     const pendingDishImages = new Map();
     let dishImageRetryAt = 0;
@@ -2173,7 +2187,7 @@
       connected: false, addresses: [], addressId: '', loginStep: 'phone', phone: '',
       message: '', messageType: '', productsByKey: {}, searchInfoByKey: {}, searchStarted: false,
       searchRequest: null, adding: false, cart: null, cartLoading: false, updatingCart: false,
-      linked: false, linkExpired: false, phoneSuffix: '', linkBusy: false, linkMessage: '', linkError: false
+      linked: false, linkExpired: false, phoneSuffix: '', accountHint: '', email: '', linkBusy: false, linkMessage: '', linkError: false
     };
     let shopOwner = null;
     let shopVersion = 0;
@@ -2184,7 +2198,8 @@
     const kitchenShortcut = document.getElementById('kitchenSettingsShortcut');
     const kitchenMessage = document.getElementById('kitchenMessage');
     const kitchenKey = 'soupasta.kitchen';
-    const guestStoreKey = 'soupasta.store-on-this-browser';
+    // A guest signs in to each store separately on this browser.
+    const guestStoreKey = () => 'soupasta.store-on-this-browser' + (shopId === 'yerevan-city' ? '' : '.' + shopId);
     let kitchen = {equipment:[], allergies:[], diet:'', calories:null};
     try {
       const remembered = JSON.parse(localStorage.getItem(kitchenKey));
@@ -2907,8 +2922,8 @@
             <p class="recipe-rating-status" data-rating-status role="status">${ratingStatus(recipeRatings()[ratingKey(currentRecipe)]?.liked)}</p>
           </section>
           <section class="shopping-box" aria-label="Список покупок">
-            <div><span class="shopping-eyebrow">Yerevan City · каталог магазина</span><h3>Список покупок</h3><p class="shopping-copy">${escapeHtml(shoppingCopy)}</p></div>
-            <a class="store-link" href="https://yerevan-city.am/shop/categories" target="_blank" rel="noopener noreferrer">Открыть каталог ${pixelIcon('external')}</a>
+            <div><span class="shopping-eyebrow">${escapeHtml(shopName())} · каталог магазина</span><h3>Список покупок</h3><p class="shopping-copy">${escapeHtml(shoppingCopy)}</p></div>
+            <a class="store-link" href="${escapeHtml(shops[shopId].catalog)}" target="_blank" rel="noopener noreferrer">Открыть каталог ${pixelIcon('external')}</a>
             <small class="shopping-note">Ссылка ведёт в официальный каталог: введи недостающий продукт в поиск магазина, чтобы увидеть актуальные товары и цены.</small>
           </section>
         </div></article>`;
@@ -2948,7 +2963,7 @@
       if (version !== shopVersion) throw new DOMException('Store account changed', 'AbortError');
       const token = shopOwner ? await shopOwner.getToken() : null;
       if (version !== shopVersion) throw new DOMException('Store account changed', 'AbortError');
-      const response = await apiPost(path, body, signal, token);
+      const response = await apiPost(path, {...body, shop:shopId}, signal, token);
       if (version !== shopVersion) throw new DOMException('Store account changed', 'AbortError');
       return response;
     }
@@ -2958,11 +2973,33 @@
       shopVersion++;
       unavailableAtAddress.clear();
       clearStoreView();
-      Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', linkBusy:false, linkMessage:'', linkError:false});
+      Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', accountHint:'', linkBusy:false, linkMessage:'', linkError:false});
       renderAccountStore();
       renderStorePanel();
       if (shopOwner) void loadStoreLink();
       else restoreGuestStore();
+    }
+    function selectShop(id) {
+      if (!Object.hasOwn(shops, id) || id === shopId || store.linkBusy || store.adding || store.updatingCart) return;
+      shopId = id;
+      try { localStorage.setItem(shopChoiceKey, id); } catch {}
+      shopVersion++;
+      unavailableAtAddress.clear();
+      clearStoreView();
+      Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', accountHint:'', email:'', linkBusy:false, linkMessage:'', linkError:false});
+      renderShopName();
+      renderAccountStore();
+      renderStorePanel();
+      if (shopOwner) void loadStoreLink();
+      else restoreGuestStore();
+    }
+    function renderShopName() {
+      document.getElementById('accountStoreTitle').textContent = shopName();
+      document.getElementById('cartCaption').textContent = 'Продукты из рецептов, добавленные в корзину ' + shopName() + '.';
+    }
+    function maskedEmail(email) {
+      const [name, domain] = String(email).split('@');
+      return name && domain ? name.slice(0, 2) + '•••@' + domain : '';
     }
     function clearStoreView() {
       resetStoreProducts();
@@ -2979,7 +3016,8 @@
         const result = await storePost('/api/store/link/status');
         store.linked = result.linked;
         store.linkExpired = result.expired;
-        store.phoneSuffix = result.phoneSuffix;
+        store.phoneSuffix = result.phoneSuffix || '';
+        store.accountHint = result.accountHint || (store.phoneSuffix ? '•••• ' + store.phoneSuffix : '');
         store.linkMessage = '';
         if (store.linked && !store.linkExpired) void connectStore();
       } catch (error) {
@@ -3006,7 +3044,7 @@
       try {
         await storePost('/api/store/link/remove');
         clearStoreView();
-        Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', linkMessage:'Магазин отключён от аккаунта.'});
+        Object.assign(store, {linked:false, linkExpired:false, phoneSuffix:'', accountHint:'', linkMessage:'Магазин отключён от аккаунта.'});
       } catch (error) {
         if (version !== shopVersion) return;
         store.linkMessage = error.message;
@@ -3052,6 +3090,16 @@
       });
     }
     function storeLoginMarkup() {
+      if (passwordShop()) {
+        const note = shopOwner
+          ? 'SouPasta зашифрует почту и пароль ' + shopName() + ' на сервере, чтобы снова входить в магазин, когда его сессия завершится. На другом устройстве появится твоя корзина ' + shopName() + '.'
+          : 'Пароль не сохраняется: SouPasta держит только открытую сессию магазина, пока ты пользуешься приложением.';
+        return '<form class="store-auth" id="storePasswordForm"><p class="store-auth-title">Войди в свой аккаунт ' + escapeHtml(shopName()) + '</p><p class="store-auth-note">' + escapeHtml(note) + '</p>'
+          + '<div class="store-form"><input name="email" type="email" aria-label="Почта ' + escapeHtml(shopName()) + '" autocomplete="username" placeholder="Почта" value="' + escapeHtml(store.email) + '" required>'
+          + '<input name="password" type="password" aria-label="Пароль ' + escapeHtml(shopName()) + '" autocomplete="current-password" placeholder="Пароль" maxlength="200" required>'
+          + '<button class="store-action primary-small" type="submit">' + (shopOwner ? 'Войти и привязать' : 'Войти') + '</button></div>'
+          + '<p class="store-auth-note">Нет аккаунта? Зарегистрируйся на <a href="https://zovq.am/ru/account/login" target="_blank" rel="noopener noreferrer">zovq.am</a> и добавь адрес доставки.</p></form>';
+      }
       if (store.loginStep === 'code') {
         const button = shopOwner ? 'Подтвердить и привязать' : 'Подтвердить';
         return '<form class="store-auth" id="storeCodeForm"><p class="store-auth-title">Введи код из SMS</p><p class="store-auth-note">Код отправлен на ' + escapeHtml(store.phone) + '.</p><div class="store-form"><input name="code" aria-label="Код из SMS" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,8}" maxlength="8" placeholder="Код из SMS" required><button class="store-action primary-small" type="submit">' + button + '</button><button class="store-action" type="button" data-store-login-back>Изменить номер</button></div></form>';
@@ -3062,11 +3110,15 @@
     }
     function renderAccountStore() {
       const panel = document.getElementById('accountStorePanel');
-      let html = shopOwner
-        ? '<p class="account-flow-note">Подключи магазин по SMS, и твоя корзина будет доступна там, где ты вошёл в SouPasta.</p>'
-        : '<p class="account-flow-note">Войди по SMS, чтобы подбирать продукты и пользоваться корзиной. Достаточно аккаунта Yerevan City.</p>';
+      const locked = store.linkBusy || store.adding || store.updatingCart;
+      let html = '<div class="account-choices store-choices" role="group" aria-label="Магазин">' + Object.entries(shops).map(([id, shop]) =>
+        '<button type="button" class="store-action" data-store-shop="' + id + '" aria-pressed="' + (id === shopId) + '"' + (locked && id !== shopId ? ' disabled' : '') + '>' + escapeHtml(shop.name) + '</button>').join('') + '</div>';
+      const method = passwordShop() ? 'по почте и паролю' : 'по SMS';
+      html += shopOwner
+        ? '<p class="account-flow-note">Подключи ' + escapeHtml(shopName()) + ' ' + method + ', и твоя корзина будет доступна там, где ты вошёл в SouPasta.</p>'
+        : '<p class="account-flow-note">Войди ' + method + ', чтобы подбирать продукты и пользоваться корзиной. Достаточно аккаунта ' + escapeHtml(shopName()) + '.</p>';
       if (store.linked || store.connected) {
-        const number = store.phoneSuffix ? ' · •••• ' + escapeHtml(store.phoneSuffix) : '';
+        const number = store.accountHint ? ' · ' + escapeHtml(store.accountHint) : '';
         html += '<p class="profile-store-status" data-active="' + (!store.linkExpired) + '">' + (store.linkExpired ? 'Нужно снова войти в магазин' : 'Магазин подключён') + number + '</p>';
       }
       if (!store.linkBusy && (!store.linked || store.linkExpired) && !store.connected) html += storeLoginMarkup();
@@ -3092,7 +3144,7 @@
         amount = 0;
         note = 'Все продукты уже есть.';
       } else if (!store.connected) {
-        note = 'Подключи Yerevan City, чтобы проверить наличие и цены.';
+        note = 'Подключи ' + shopName() + ', чтобы проверить наличие и цены.';
       } else if (!store.addressId) {
         note = 'Выбери адрес доставки.';
       } else if (store.searchRequest) {
@@ -3174,18 +3226,18 @@
         return;
       }
       const status = store.connected ? 'Магазин подключён' : 'Магазин ещё не подключён';
-      let html = '<div><span class="shopping-eyebrow">Yerevan City</span><h3 tabindex="-1">'
+      let html = '<div><span class="shopping-eyebrow">' + escapeHtml(shopName()) + '</span><h3 tabindex="-1">'
         + (weekPurchase ? escapeHtml(weekPurchase.title) : 'Собери корзину') + '</h3><p class="shopping-copy">';
       html += missing.length ? 'Выбери товар и количество. Товар сразу появится в корзине.' : 'Все ингредиенты рецепта уже есть в твоём списке продуктов.';
       html += '</p></div><div class="store-connection"><span class="store-status" data-connected="' + (store.connected ? 'true' : 'false') + '">' + status + '</span>';
       if (!store.connected) {
-        html += '<button class="store-action primary-small" type="button" data-store-manage>Войти в Yerevan City</button>';
+        html += '<button class="store-action primary-small" type="button" data-store-manage>Войти в ' + escapeHtml(shopName()) + '</button>';
       }
       html += '</div>';
       if (store.connected) {
         const addresses = store.addresses.map(address => '<option value="' + escapeHtml(address.id) + '" ' + (String(address.id) === String(store.addressId) ? 'selected' : '') + '>' + escapeHtml(storeAddressLabel(address)) + '</option>').join('');
         html += '<div class="store-connected"><div class="store-address-row"><label>Адрес для проверки наличия<select class="store-address-select" data-store-address ' + (store.adding || store.updatingCart ? 'disabled' : '') + '>' + addresses + '</select></label><button class="store-action" type="button" data-store-open-cart ' + (!store.addressId ? 'disabled' : '') + '>Показать корзину</button></div>';
-        if (!store.addresses.length) html += '<p class="store-message error">Добавь адрес в своём аккаунте магазина, затем нажми «Подключить магазин» ещё раз.</p><a class="store-action" href="https://yerevan-city.am" target="_blank" rel="noopener noreferrer">Открыть Yerevan City ' + pixelIcon('external') + '</a>';
+        if (!store.addresses.length) html += '<p class="store-message error">Добавь адрес в своём аккаунте магазина, затем нажми «Подключить магазин» ещё раз.</p><a class="store-action" href="' + escapeHtml(shops[shopId].site) + '" target="_blank" rel="noopener noreferrer">Открыть ' + escapeHtml(shopName()) + ' ' + pixelIcon('external') + '</a>';
         if (missing.length) html += '<button class="store-action' + (store.searchStarted ? '' : ' primary-small') + '" type="button" data-store-search ' + (store.searchRequest ? 'disabled' : '') + '>' + (store.searchRequest ? 'Ищем товары…' : (store.searchStarted ? 'Обновить варианты товаров' : 'Найти варианты товаров')) + '</button>';
         if (store.searchStarted && !store.searchRequest) html += '<div class="store-product-groups">' + missing.map(item => renderStoreProductGroup(item)).join('') + '</div>';
         html += '</div>';
@@ -3193,6 +3245,7 @@
       if (weekPurchase) html += '<button class="store-action" data-week-close type="button">Свернуть подбор</button>';
       html += '<p class="store-message ' + escapeHtml(store.messageType) + '" role="status">' + escapeHtml(store.message) + '</p>';
       html += '<small class="shopping-note">Показываем до трёх подходящих вариантов и сравниваем стоимость покупки с учётом упаковок и веса. Наличие и итоговую стоимость магазин проверяет по адресу.</small>';
+      if (passwordShop() && store.connected) html += '<small class="shopping-note">Zovq проверяет наличие по основному адресу доставки, поэтому выбранный адрес станет основным в аккаунте Zovq. Развесные товары Zovq продаёт целыми килограммами.</small>';
       if (kitchen.allergies.length) html += '<small class="shopping-note">Проверь состав и предупреждения о следах аллергенов на упаковке.</small>';
       box.innerHTML = html;
       showPhotoFallbacks(box);
@@ -3231,7 +3284,7 @@
       const cards = products.map(product => {
         const chosen = entries[product.id] && cartHasIngredient({[product.id]:entries[product.id]},target?.id,ingredientKey,[product.id]);
         const quantity = product.purchaseQuantity;
-        const name = product.nameRu || product.nameEn || product.nameArm || ('Товар ' + product.id);
+        const name = product.displayName || product.nameRu || product.nameEn || product.nameArm || ('Товар ' + product.id);
         const icon = storeProductIcon(item.key);
         const image = typeof product.photo === 'string' && product.photo
           ? '<img class="store-product-photo" src="' + escapeHtml(product.photo) + '" alt="" loading="lazy"><span class="store-product-fallback" hidden>' + icon + '</span>'
@@ -3280,7 +3333,7 @@
       return `За ${amount} · ${storeMoney(storePurchaseCost(product, quantity))}`;
     }
     function cartEntriesKey(address = store.addressId) {
-      return 'soupasta.cart-recipes.' + (shopOwner?.uid || 'guest') + '.' + address;
+      return 'soupasta.cart-recipes.' + (shopOwner?.uid || 'guest') + '.' + (shopId === 'yerevan-city' ? '' : shopId + '.') + address;
     }
     function readCartEntries(key) {
       try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; }
@@ -3312,7 +3365,7 @@
       const items = (checklist?.items || []).filter(item => !cartHasIngredient(entries,recipe.id,item.id,item.productIds));
       const pending = items.length ? `<div class="cart-missing-list"><strong class="cart-missing-title">Ещё не добавлено из рецепта</strong>
         ${items.map(item => `<div class="cart-missing"><div class="cart-missing-info"><strong>${escapeHtml(item.name)}</strong>
-          <p class="cart-uses">${item.status === 'available' ? 'Есть варианты в City' : item.status === 'check' ? 'Наличие ещё не проверено' : 'Купить отдельно'}</p></div>
+          <p class="cart-uses">${item.status === 'available' ? 'Есть варианты в магазине' : item.status === 'check' ? 'Наличие ещё не проверено' : 'Купить отдельно'}</p></div>
           <div class="cart-missing-action"><span class="cart-missing-amount">${escapeHtml(item.amount)}</span>${item.status === 'available' || item.status === 'check'
             ? cartIngredientButton(recipe.id,item.id,item.status === 'available' ? 'Выбрать товар' : 'Проверить наличие') : ''}</div></div>`).join('')}</div>` : '';
       const check = !checklist?.servings ? cartIngredientButton(recipe.id,'','Проверить список продуктов') : '';
@@ -3408,7 +3461,7 @@
       count.hidden = !items.length;
       let html = '';
       if (!store.connected) {
-        html += '<p class="store-message">Войди в Yerevan City по SMS, чтобы увидеть свою корзину.</p><button class="store-action primary-small" type="button" data-store-manage>Войти в Yerevan City</button>';
+        html += '<p class="store-message">Войди в ' + escapeHtml(shopName()) + (passwordShop() ? '' : ' по SMS') + ', чтобы увидеть свою корзину.</p><button class="store-action primary-small" type="button" data-store-manage>Войти в ' + escapeHtml(shopName()) + '</button>';
       } else if (!store.addressId) {
         html += '<p class="store-message">Добавь адрес доставки в аккаунте магазина.</p>';
       } else {
@@ -3444,13 +3497,13 @@
         store.connected = false;
         store.cart = null;
         if (!shopOwner && error.status === 401) {
-          try { localStorage.removeItem(guestStoreKey); } catch {}
+          try { localStorage.removeItem(guestStoreKey()); } catch {}
         }
         if (shopOwner && store.linked && error.status === 401) {
           store.linkExpired = true;
           renderAccountStore();
         }
-        store.message = error.status === 401 ? 'Для поиска и корзины нужно войти в Yerevan City.' : error.message;
+        store.message = error.status === 401 ? 'Для поиска и корзины нужно войти в ' + shopName() + '.' : error.message;
         store.messageType = 'error';
         renderAccountStore();
         renderStorePanel();
@@ -3458,7 +3511,7 @@
     }
     function restoreGuestStore() {
       try {
-        if (!shopOwner && localStorage.getItem(guestStoreKey)) void connectStore();
+        if (!shopOwner && localStorage.getItem(guestStoreKey())) void connectStore();
       } catch {}
     }
     async function refreshCart(render = true) {
@@ -3594,7 +3647,9 @@
       }
     }
     async function setCartLineQuantity(item, entry, next, addressId, version) {
-      const productId = Number(cartProductId(item));
+      // Yerevan City numbers its products; Zovq uses hexadecimal ids.
+      const id = cartProductId(item);
+      const productId = /^\d+$/.test(id) ? Number(id) : id;
       const {weighted,quantity} = cartLineQuantity(item,entry);
       if (next === quantity) return null;
       if (next === 0) return storePost('/api/cart/remove',{productId,addressId},undefined,version);
@@ -4143,6 +4198,8 @@
       renderStorePanel();
     }
     document.getElementById('accountStorePanel').addEventListener('click', event => {
+      const shopChoice = event.target.closest('[data-store-shop]');
+      if (shopChoice) selectShop(shopChoice.dataset.storeShop);
       if (event.target.closest('[data-store-link-remove]')) void removeStoreLink();
       if (event.target.closest('[data-store-link-retry]')) void loadStoreLink();
       if (event.target.closest('[data-store-login-back]')) resetStoreLogin();
@@ -4238,7 +4295,7 @@
       if (amount) void updateStoreCartQuantity(amount.dataset.cartItem, Number(amount.dataset.cartChange), amount.dataset.cartRecipe);
       const removeRecipe = event.target.closest('[data-cart-remove-recipe]');
       // Removing a recipe also deletes its products from the store cart, so ask first.
-      if (removeRecipe && window.confirm(`Убрать «${removeRecipe.dataset.cartRemoveTitle || 'рецепт'}» из корзины? Его товары тоже удалятся из корзины Yerevan City.`)) {
+      if (removeRecipe && window.confirm(`Убрать «${removeRecipe.dataset.cartRemoveTitle || 'рецепт'}» из корзины? Его товары тоже удалятся из корзины ${shopName()}.`)) {
         void removeStoreCartRecipe(removeRecipe.dataset.cartRemoveRecipe);
       }
     });
@@ -4269,14 +4326,17 @@
     }
     async function submitStoreLogin(event) {
       const sendCode = event.target.id === 'storePhoneForm';
-      if (!sendCode && event.target.id !== 'storeCodeForm') return;
+      const passwordLogin = event.target.id === 'storePasswordForm';
+      if (!sendCode && !passwordLogin && event.target.id !== 'storeCodeForm') return;
       event.preventDefault();
       if (store.linkBusy) return;
       const data = new FormData(event.target);
       const version = shopVersion;
       const phone = sendCode ? String(data.get('phone') || '').trim() : store.phone;
       const code = String(data.get('code') || '').trim();
-      store.phone = phone;
+      const email = passwordLogin ? String(data.get('email') || '').trim() : '';
+      if (passwordLogin) store.email = email;
+      else store.phone = phone;
       store.linkBusy = true;
       store.linkMessage = sendCode ? 'Запрашиваю SMS…' : 'Подключаю магазин…';
       store.linkError = false;
@@ -4288,14 +4348,15 @@
           store.linkMessage = store.message = 'SMS-код запрошен. Введи его в поле ниже.';
           store.messageType = 'success';
         } else {
-          const result = await storePost('/api/login/confirm', {phone, code});
+          const result = await storePost('/api/login/confirm', passwordLogin ? {email, password:String(data.get('password') || '')} : {phone, code});
           store.loginStep = 'phone';
           store.phone = '';
           if (result.linked) {
-            Object.assign(store, {linked:true, linkExpired:false, phoneSuffix:phone.slice(-4), linkMessage:'Вход сохранён в аккаунте SouPasta.'});
+            Object.assign(store, {linked:true, linkExpired:false, phoneSuffix:passwordLogin ? '' : phone.slice(-4),
+              accountHint:passwordLogin ? maskedEmail(email) : '•••• ' + phone.slice(-4), linkMessage:'Вход сохранён в аккаунте SouPasta.'});
           } else {
             store.linkMessage = '';
-            try { localStorage.setItem(guestStoreKey, 'true'); } catch {}
+            try { localStorage.setItem(guestStoreKey(), 'true'); } catch {}
           }
           store.messageType = 'success';
           await connectStore();
@@ -4351,6 +4412,7 @@
     updateSavedCount();
     renderLocation();
     if (location.hash.startsWith('#share=')) void openSharedLink();
+    renderShopName();
     restoreGuestStore();
     const appToolbar = document.querySelector('.app-toolbar');
     const updateToolbarEdge = () => appToolbar.classList.toggle('is-scrolled', window.scrollY > 4);
@@ -4360,7 +4422,7 @@
     if (firebaseConfig) void connectRecipeAccount(firebaseConfig, recipeHistory, refreshHistory, setStoreOwner, storeLinkAvailable).catch(() => {
       document.getElementById('accountMessage').textContent = 'Не удалось подключить вход. Обнови страницу и попробуй снова.';
     });
-    else document.getElementById('accountMessage').textContent = 'Вход в SouPasta сейчас недоступен. В магазин можно войти по SMS.';
+    else document.getElementById('accountMessage').textContent = 'Вход в SouPasta сейчас недоступен. В магазин можно войти и без него.';
   </script>
 </body>
 </html>

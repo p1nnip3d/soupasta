@@ -220,7 +220,7 @@ export function mountWeeklyMenu(section, {getKitchen,getOwner,getRecipes,getRati
       <div class="week-list" aria-label="Закупки по дням">
       ${shopping.days.map(group => `<article class="week-day"><header><h3>${weekDays[group.day]}</h3><b>${money(group.total)}</b></header>
         <ul>${group.items.map(item => `<li><div><strong>${esc(item.name)}</strong><small>${number(item.count)} × ${formatWeight(item,item.pack)} · ${money(item.price)} за единицу</small></div><b>${money(item.total)}</b></li>`).join('')}</ul>
-        <button class="store-action" type="button" data-week-city="${group.day}">Выбрать товары в City</button></article>`).join('')}
+        <button class="store-action" type="button" data-week-city="${group.day}">Выбрать товары в магазине</button></article>`).join('')}
       </div>
       ${shown.hasBatches ? `<p class="week-muted">${prepCopy}</p>` : ''}`;
   }

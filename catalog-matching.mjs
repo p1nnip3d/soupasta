@@ -437,7 +437,9 @@ function storeProductHint(item, products) {
     : '';
 }
 function productCatalogNames(product) {
-  return [product.nameRu, product.nameEn, product.nameArm].filter(Boolean);
+  // nameTranslated is a partial translation of a store name: it never becomes the title, but its words
+  // count for exclusions, fat labels and pack sizes.
+  return [product.nameRu, product.nameEn, product.nameArm, product.nameTranslated].filter(Boolean);
 }
 function catalogProductIdentity(title, terms) {
   // Brands between the main product and its qualifiers do not change the identity.

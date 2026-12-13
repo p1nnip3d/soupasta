@@ -6,3 +6,4 @@ node_modules/
 .soupasta-images/
 xcuserdata/
 *.xcuserstate
+ios/Config/Local.xcconfig
