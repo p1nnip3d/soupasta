@@ -71,7 +71,7 @@ struct CartMissingIngredient: Codable, Equatable, Identifiable {
     let name: String
     let amount: String
     var availability: Availability?
-    var productIDs: [Int]?
+    var productIDs: [StoreID]?
 }
 
 struct CartRecipeReminder: Codable, Equatable {
@@ -202,7 +202,7 @@ struct CartItemsView: View {
             }
             Button("Отмена", role: .cancel) {}
         } message: { _ in
-            Text("Его товары тоже удалятся из корзины Yerevan City.")
+            Text("Его товары тоже удалятся из корзины \(model.shop.name).")
         }
     }
 

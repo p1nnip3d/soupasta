@@ -25,9 +25,9 @@ struct ProfileView: View {
                         NavigationLink {
                             StoreSignInView()
                         } label: {
-                            profileLink(model.storeConnected ? "Yerevan City подключён" : "Войти в Yerevan City", icon: "NavCart")
+                            profileLink(model.storeConnected ? "\(model.shop.name) подключён" : "Войти в \(model.shop.name)", icon: "NavCart")
                         }
-                        Text("Для подбора продуктов и покупок достаточно входа в магазин по SMS.")
+                        Text("Для подбора продуктов и покупок достаточно войти в Yerevan City по SMS или в Zovq по почте.")
                             .foregroundStyle(RecipeStyle.muted)
                     }
                     .padding(14)

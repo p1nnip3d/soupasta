@@ -110,6 +110,7 @@ actor SouPastaAPI {
     struct ShopAccess: Sendable {
         let owner: String
         let bearer: String?
+        let shop: Shop
 
         var sessionKey: String {
             if owner == "guest" { return "store-session" }
@@ -122,7 +123,7 @@ actor SouPastaAPI {
     private var tokens: [String: String] = [:]
     private var openingSessions: [String: Task<String, Error>] = [:]
 
-    struct LinkStatus: Decodable { let linked: Bool; let expired: Bool }
+    struct LinkStatus: Decodable { let linked: Bool; let expired: Bool; let accountHint: String? }
     struct ShopStatus: Decodable { let addresses: [StoreAddress] }
     struct Options: Decodable, Sendable { let products: [ProductOption]; let hint: String? }
     private struct MobileSession: Decodable { let token: String }
@@ -224,13 +225,18 @@ actor SouPastaAPI {
         let _: Empty = try await post("login/confirm", ["phone": phone, "code": code], access: access)
     }
 
-    func options(_ item: Ingredient, title: String, scale: Double, allergies: [String], address: Int?, access: ShopAccess) async throws -> Options {
+    /// Zovq has no SMS login: the server signs in with the site's email and password.
+    func confirmPassword(email: String, password: String, access: ShopAccess) async throws {
+        let _: Empty = try await post("login/confirm", ["email": email, "password": password], access: access)
+    }
+
+    func options(_ item: Ingredient, title: String, scale: Double, allergies: [String], address: StoreID?, access: ShopAccess) async throws -> Options {
         guard let lookup = catalogMatcher?.lookup(item, title: title, scale: scale, allergies: allergies) else {
             var parameters: [String: Any] = [
                 "name": item.name, "unit": item.unit, "amount": item.amount * scale,
                 "recipeTitle": title, "allergies": allergies,
             ]
-            if let address { parameters["addressId"] = address }
+            if let address { parameters["addressId"] = address.value }
             return try await post("products/options", parameters, access: access)
         }
         var candidates: [String: [String: Any]] = [:]
@@ -240,8 +246,8 @@ actor SouPastaAPI {
         for query in lookup.queries {
             for page in 1...lookup.pageLimit {
                 try Task.checkCancellation()
-                var parameters: [String: Any] = ["query": query, "page": page]
-                if let address { parameters["addressId"] = address }
+                var parameters: [String: Any] = ["query": query, "page": page, "shop": access.shop.rawValue]
+                if let address { parameters["addressId"] = address.value }
                 do {
                     let data = try await response("products/search",
                                                   data: JSONSerialization.data(withJSONObject: parameters), access: access)
@@ -277,24 +283,24 @@ actor SouPastaAPI {
         return .init(products: products, hint: hint)
     }
 
-    func cart(address: Int, access: ShopAccess) async throws -> StoreCart {
-        try await post("cart/get", ["addressId": address], access: access)
+    func cart(address: StoreID, access: ShopAccess) async throws -> StoreCart {
+        try await post("cart/get", ["addressId": address.value], access: access)
     }
 
-    func add(_ product: ProductOption, quantity: Int, address: Int, access: ShopAccess) async throws {
+    func add(_ product: ProductOption, quantity: Int, address: StoreID, access: ShopAccess) async throws {
         try await setQuantity(product.id, weighted: product.isKilogram, quantity: quantity, address: address, access: access)
     }
 
-    func setQuantity(_ id: Int, weighted: Bool, quantity: Int, address: Int, access: ShopAccess) async throws {
+    func setQuantity(_ id: StoreID, weighted: Bool, quantity: Int, address: StoreID, access: ShopAccess) async throws {
         let _: Empty = try await post("cart/add", [
-            "addressId": address, "productId": id, weighted ? "grams" : "count": quantity
+            "addressId": address.value, "productId": id.value, weighted ? "grams" : "count": quantity
         ], access: access)
     }
 
-    func updateQuantity(_ line: StoreCart.Line, quantity: Int, address: Int, access: ShopAccess) async throws -> StoreCart? {
+    func updateQuantity(_ line: StoreCart.Line, quantity: Int, address: StoreID, access: ShopAccess) async throws -> StoreCart? {
         do {
             return try await post("cart/quantity", [
-                "addressId": address, "productId": line.id, "previousQuantity": line.quantity,
+                "addressId": address.value, "productId": line.id.value, "previousQuantity": line.quantity,
                 line.isKilogram ? "grams" : "count": quantity,
             ], access: access)
         } catch let error as ServiceError where error.status == 404 {
@@ -308,11 +314,16 @@ actor SouPastaAPI {
         }
     }
 
-    func remove(_ product: Int, address: Int, access: ShopAccess) async throws -> StoreCart {
-        try await post("cart/remove", ["addressId": address, "productId": product], access: access)
+    func remove(_ product: StoreID, address: StoreID, access: ShopAccess) async throws -> StoreCart {
+        try await post("cart/remove", ["addressId": address.value, "productId": product.value], access: access)
     }
 
     func resetStore(access: ShopAccess) async throws {
+        if access.shop == .zovq {
+            // The app session also holds the Yerevan City login, so only the Zovq login is dropped.
+            let _: Empty = try await post("store/link/remove", access: access)
+            return
+        }
         if access.bearer != nil {
             let _: Empty = try await post("store/link/remove", access: access)
         }
@@ -349,7 +360,9 @@ actor SouPastaAPI {
     }
 
     private func post<T: Decodable>(_ path: String, _ body: [String: Any] = [:], access: ShopAccess) async throws -> T {
-        try await send(path, data: JSONSerialization.data(withJSONObject: body), access: access)
+        var body = body
+        body["shop"] = access.shop.rawValue
+        return try await send(path, data: JSONSerialization.data(withJSONObject: body), access: access)
     }
 
     private func send<T: Decodable>(_ path: String, data: Data, access: ShopAccess? = nil) async throws -> T {

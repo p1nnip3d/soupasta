@@ -194,8 +194,73 @@ struct RecipeSettings: Codable {
     }
 }
 
+/// The supermarkets the app can shop in. The raw value is the server's `shop` field.
+enum Shop: String, CaseIterable, Codable, Identifiable, Sendable {
+    case yerevanCity = "yerevan-city"
+    case zovq
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .yerevanCity: "Yerevan City"
+        case .zovq: "Zovq"
+        }
+    }
+
+    /// Zovq signs in with the site's email and password, Yerevan City with an SMS code.
+    var usesPassword: Bool { self == .zovq }
+
+    var site: URL {
+        switch self {
+        case .yerevanCity: URL(string: "https://yerevan-city.am/")!
+        case .zovq: URL(string: "https://zovq.am/ru/account/address")!
+        }
+    }
+}
+
+/// Yerevan City numbers its products and addresses; Zovq uses hexadecimal strings.
+/// Both are kept as text, and numbers saved by earlier versions still decode.
+struct StoreID: Hashable, Codable, Sendable, CustomStringConvertible, CodingKeyRepresentable {
+    let value: String
+
+    init(_ value: String) { self.value = value }
+    init(_ value: Int) { self.value = String(value) }
+
+    var description: String { value }
+
+    init(from decoder: Decoder) throws {
+        let data = try decoder.singleValueContainer()
+        if let number = try? data.decode(Int.self) { value = String(number); return }
+        let text = try data.decode(String.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            throw DecodingError.dataCorruptedError(in: data, debugDescription: "Expected a product or address ID")
+        }
+        value = text
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var data = encoder.singleValueContainer()
+        try data.encode(value)
+    }
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        var intValue: Int? { Int(stringValue) }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { stringValue = String(intValue) }
+    }
+
+    var codingKey: CodingKey { Key(stringValue: value) }
+
+    init?<T: CodingKey>(codingKey: T) {
+        guard !codingKey.stringValue.isEmpty else { return nil }
+        value = codingKey.stringValue
+    }
+}
+
 struct StoreAddress: Decodable, Hashable, Identifiable {
-    let id: Int
+    let id: StoreID
     let title: String?
     let street: String?
     let city: String?
@@ -208,7 +273,7 @@ struct StoreAddress: Decodable, Hashable, Identifiable {
 
     init(from decoder: Decoder) throws {
         let data = try decoder.container(keyedBy: CodingKeys.self)
-        id = try data.identifier(.id)
+        id = try data.storeID(.id)
         title = try data.decodeIfPresent(String.self, forKey: .title)
         street = try data.decodeIfPresent(String.self, forKey: .street)
         city = try data.decodeIfPresent(String.self, forKey: .city)
@@ -219,7 +284,7 @@ struct StoreAddress: Decodable, Hashable, Identifiable {
 }
 
 struct ProductOption: Decodable, Identifiable, Sendable {
-    let id: Int
+    let id: StoreID
     let name: String
     let price: Double
     let isKilogram: Bool
@@ -245,8 +310,9 @@ struct ProductOption: Decodable, Identifiable, Sendable {
 
     init(from decoder: Decoder) throws {
         let data = try decoder.container(keyedBy: CodingKeys.self)
-        id = try data.identifier(.id)
-        name = data.firstText([.nameRu, .nameEn, .nameArm, .name]) ?? "Товар \(id)"
+        id = try data.storeID(.id)
+        // Zovq names a product in Armenian when its Russian translation is incomplete.
+        name = data.firstText([.displayName, .nameRu, .nameEn, .nameArm, .name]) ?? "Товар \(id)"
         price = data.number(.price) ?? 0
         isKilogram = (try? data.decode(Bool.self, forKey: .isKilogram)) ?? (data.number(.isKilogram) == 1)
         quantity = try data.identifier(.purchaseQuantity)
@@ -262,7 +328,7 @@ struct ProductOption: Decodable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case purchaseCost, substitute
-        case id, nameRu, nameEn, nameArm, name, price, isKilogram, purchaseQuantity, minimumWeight, weightStep, knownQuantity, photo
+        case id, displayName, nameRu, nameEn, nameArm, name, price, isKilogram, purchaseQuantity, minimumWeight, weightStep, knownQuantity, photo
         case stockDetails, availableWeight, availableCount
     }
 }
@@ -282,7 +348,7 @@ struct StoreCart: Decodable {
     enum CodingKeys: String, CodingKey { case items, totalPrice, deliveryFee }
 
     struct Line: Decodable, Identifiable {
-        let id: Int
+        let id: StoreID
         let name: String
         let quantity: Int
         let isKilogram: Bool
@@ -296,10 +362,10 @@ struct StoreCart: Decodable {
         init(from decoder: Decoder) throws {
             let data = try decoder.container(keyedBy: CodingKeys.self)
             let product = try? data.nestedContainer(keyedBy: CodingKeys.self, forKey: .product)
-            if let id = try? data.identifier(.productId) { self.id = id }
-            else if let id = try? data.identifier(.productID) { self.id = id }
-            else if let id = try? product?.identifier(.id) { self.id = id }
-            else { id = try data.identifier(.id) }
+            if let id = try? data.storeID(.productId) { self.id = id }
+            else if let id = try? data.storeID(.productID) { self.id = id }
+            else if let id = try? product?.storeID(.id) { self.id = id }
+            else { id = try data.storeID(.id) }
             name = data.firstText([.nameRu, .name]) ?? product?.firstText([.nameRu, .nameEn]) ?? "Товар \(id)"
             isKilogram = (try? data.decode(Bool.self, forKey: .isKilogram)) ?? (data.number(.isKilogram) == 1)
             let count = (try? data.identifier(.count)) ?? 0
@@ -328,6 +394,12 @@ private extension KeyedDecodingContainer {
         if let number = try? decode(Int.self, forKey: key) { return number }
         if let text = try? decode(String.self, forKey: key), let number = Int(text) { return number }
         throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "Expected numeric product or address ID")
+    }
+
+    func storeID(_ key: Key) throws -> StoreID {
+        if let number = try? decode(Int.self, forKey: key) { return StoreID(number) }
+        if let text = (try? decode(String.self, forKey: key))?.trimmed, !text.isEmpty { return StoreID(text) }
+        throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "Expected a product or address ID")
     }
 
     func number(_ key: Key) -> Double? {

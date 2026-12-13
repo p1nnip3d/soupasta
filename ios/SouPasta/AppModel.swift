@@ -22,7 +22,7 @@ final class AppModel {
     private var syncing = false
     private var cartMutation = 0
     private struct StockLimit { let maximum: Int; let expires: Date }
-    private var unavailable: [Int: [Int: StockLimit]] = [:]
+    private var unavailable: [StoreID: [StoreID: StockLimit]] = [:]
     private(set) var adjustingCart = false
 
     var settings = RecipeSettings()
@@ -35,13 +35,17 @@ final class AppModel {
     var isGenerating = false
     private(set) var generationCompletionCount = 0
 
+    /// The supermarket chosen for product search and the cart; Yerevan City until changed.
+    private(set) var shop: Shop
+    /// A masked account the store login is saved under, such as the Zovq email.
+    private(set) var storeAccountHint = ""
     var addresses: [StoreAddress] = []
-    var addressID: Int? {
+    var addressID: StoreID? {
         didSet {
             if oldValue != addressID { cart = nil; loadCartAssociations() }
         }
     }
-    private(set) var cartAssociations: [Int: CartAssociation] = [:]
+    private(set) var cartAssociations: [StoreID: CartAssociation] = [:]
     private(set) var cartRecipeReminders: [String: CartRecipeReminder] = [:]
     var cart: StoreCart?
     var storeConnected = false
@@ -54,6 +58,7 @@ final class AppModel {
     var settingsOwner: String { owner }
 
     init() {
+        shop = UserDefaults.standard.string(forKey: "store-shop").flatMap(Shop.init(rawValue:)) ?? .yerevanCity
         settings = read("recipe-settings") ?? RecipeSettings()
         loadLocalHistory()
     }
@@ -404,9 +409,26 @@ final class AppModel {
         }
     }
 
+    /// Keys saved before Zovq existed belong to Yerevan City and keep their names.
+    private var shopKeyPrefix: String { shop == .yerevanCity ? "" : shop.rawValue + "-" }
+
     private var storePreferenceKey: String {
-        if owner == "guest" { return "store-previously-connected" }
-        return "store-previously-connected-" + (storeUsesAccount ? "account-" : "device-") + owner
+        if owner == "guest" { return shopKeyPrefix + "store-previously-connected" }
+        return shopKeyPrefix + "store-previously-connected-" + (storeUsesAccount ? "account-" : "device-") + owner
+    }
+
+    /// Whether a store answer still belongs to the account and the shop now on screen.
+    private func isCurrent(_ access: SouPastaAPI.ShopAccess) -> Bool {
+        access.owner == owner && access.shop == shop
+    }
+
+    func selectShop(_ value: Shop) async {
+        guard value != shop, !storeBusy, !adjustingCart else { return }
+        shop = value
+        defaults.set(value.rawValue, forKey: "store-shop")
+        clearStoreState()
+        storeNotice = ""
+        await restoreStore()
     }
 
     func useDeviceStore(_ deviceOnly: Bool) async {
@@ -420,11 +442,12 @@ final class AppModel {
 
     private func shopAccess() async throws -> SouPastaAPI.ShopAccess {
         let currentOwner = owner
-        guard storeUsesAccount else { return .init(owner: currentOwner, bearer: nil) }
-        guard let current = try await validSession(), current.account.localId == currentOwner else {
+        let currentShop = shop
+        guard storeUsesAccount else { return .init(owner: currentOwner, bearer: nil, shop: currentShop) }
+        guard let current = try await validSession(), current.account.localId == currentOwner, currentShop == shop else {
             throw CancellationError()
         }
-        return .init(owner: currentOwner, bearer: current.idToken)
+        return .init(owner: currentOwner, bearer: current.idToken, shop: currentShop)
     }
 
     private func restoreStore() async {
@@ -442,7 +465,15 @@ final class AppModel {
     func confirmSMS(_ phone: String, code: String) async throws {
         let access = try await shopAccess()
         try await api.confirmSMS(phone, code: code, access: access)
-        guard access.owner == owner else { throw CancellationError() }
+        guard isCurrent(access) else { throw CancellationError() }
+        defaults.set(true, forKey: storePreferenceKey)
+        try await reconnectStore()
+    }
+
+    func confirmPassword(email: String, password: String) async throws {
+        let access = try await shopAccess()
+        try await api.confirmPassword(email: email, password: password, access: access)
+        guard isCurrent(access) else { throw CancellationError() }
         defaults.set(true, forKey: storePreferenceKey)
         try await reconnectStore()
     }
@@ -456,14 +487,15 @@ final class AppModel {
         do {
             if checkLink, access.bearer != nil {
                 let link = try await api.linkStatus(access: access)
-                guard access.owner == owner else { throw CancellationError() }
+                guard isCurrent(access) else { throw CancellationError() }
+                storeAccountHint = link.accountHint ?? ""
                 if !link.linked { return }
                 if link.expired {
                     throw ServiceError(message: "Yerevan City завершил сохранённую сессию. Подтверди номер по SMS.", status: 401)
                 }
             }
             let updated = try await api.addresses(access: access)
-            guard access.owner == owner else { throw CancellationError() }
+            guard isCurrent(access) else { throw CancellationError() }
             addresses = updated
             storeConnected = true
             defaults.set(true, forKey: storePreferenceKey)
@@ -471,7 +503,7 @@ final class AppModel {
                 addressID = addresses.first(where: { $0.isDefault == true })?.id ?? addresses.first?.id
             }
         } catch {
-            if access.owner == owner && (error as? ServiceError)?.status == 401 { clearStoreState() }
+            if isCurrent(access) && (error as? ServiceError)?.status == 401 { clearStoreState() }
             throw error
         }
     }
@@ -479,7 +511,7 @@ final class AppModel {
     func disconnectStore() async throws {
         let access = try await shopAccess()
         try await api.resetStore(access: access)
-        if access.owner == owner {
+        if isCurrent(access) {
             defaults.removeObject(forKey: storePreferenceKey)
             clearStoreState()
             storeNotice = ""
@@ -522,12 +554,12 @@ final class AppModel {
         }
     }
 
-    func isUnavailable(_ product: ProductOption, address: Int) -> Bool {
+    func isUnavailable(_ product: ProductOption, address: StoreID) -> Bool {
         guard let limit = unavailable[address]?[product.id], limit.expires > Date() else { return false }
         return product.quantity > limit.maximum
     }
 
-    func add(_ product: ProductOption, quantity: Int, address: Int, source: CartRecipe, ingredient: Int? = nil,
+    func add(_ product: ProductOption, quantity: Int, address: StoreID, source: CartRecipe, ingredient: Int? = nil,
              ingredientName: String? = nil) async throws {
         guard storeConnected, addressID == address else {
             throw ServiceError(message: "Адрес изменился. Выбери товары для нового адреса.")
@@ -542,7 +574,7 @@ final class AppModel {
             guard key == cartAssociationsKey(address), addressID == address, storeConnected else { throw CancellationError() }
             let existing = current.items.first { $0.id == product.id }
             let previous = existing?.quantity ?? 0
-            var stored: [Int: CartAssociation] = read(key) ?? [:]
+            var stored: [StoreID: CartAssociation] = read(key) ?? [:]
             var item = existing.flatMap { stored[$0.id] } ?? CartAssociation(photo: nil, recipes: [])
             item.reconcile(quantity: previous)
             var amounts = item.recipeAmounts ?? [:]
@@ -697,7 +729,7 @@ final class AppModel {
                 } else {
                     updated = current
                 }
-                var stored: [Int: CartAssociation] = read(key) ?? [:]
+                var stored: [StoreID: CartAssociation] = read(key) ?? [:]
                 if association.recipeAmounts == nil && association.recipes.count > 1 { association.recipeAmounts = [:] }
                 association.recipes.removeAll { $0.id == recipe.id }
                 association.recipeAmounts?.removeValue(forKey: recipe.id)
@@ -728,7 +760,7 @@ final class AppModel {
         do {
             let updated = try await api.remove(line.id, address: id, access: shopAccess())
             guard key == cartAssociationsKey(id), storeConnected else { return }
-            var stored: [Int: CartAssociation] = read(key) ?? [:]
+            var stored: [StoreID: CartAssociation] = read(key) ?? [:]
             stored.removeValue(forKey: line.id)
             write(stored, key)
             cartMutation += 1
@@ -744,9 +776,9 @@ final class AppModel {
             ?? history.lazy.flatMap(\.recipes).first { $0.id == id }
     }
 
-    private func cartAssociationsKey(_ address: Int) -> String { "cart-recipes-\(owner)-\(address)" }
+    private func cartAssociationsKey(_ address: StoreID) -> String { shopKeyPrefix + "cart-recipes-\(owner)-\(address)" }
 
-    private func cartRemindersKey(_ address: Int) -> String { "cart-missing-\(owner)-\(address)" }
+    private func cartRemindersKey(_ address: StoreID) -> String { shopKeyPrefix + "cart-missing-\(owner)-\(address)" }
 
     /// Stores a recipe's shopping checklist for the cart; no items and no servings removes it.
     func updateCartReminder(_ recipe: CartRecipe, items: [CartMissingIngredient], servings: Int? = nil) {
@@ -765,6 +797,7 @@ final class AppModel {
 
     private func clearStoreState() {
         unavailable = [:]
+        storeAccountHint = ""
         storeConnected = false
         addresses = []
         addressID = nil

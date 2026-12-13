@@ -14,14 +14,14 @@ struct CartView: View {
                 RecipeHeading(title: "Корзина")
                 VStack(alignment: .leading, spacing: 12) {
                     if !model.storeConnected {
-                        Text("Войди в Yerevan City по SMS, чтобы увидеть свою корзину.")
-                        Button("Войти в Yerevan City", action: signIn)
+                        Text("Войди в \(model.shop.name) \(model.shop.usesPassword ? "по почте и паролю" : "по SMS"), чтобы увидеть свою корзину.")
+                        Button("Войти в \(model.shop.name)", action: signIn)
                             .buttonStyle(StoreButtonStyle(prominent: true))
                         Button("Перейти к рецептам", action: browse)
                             .buttonStyle(StoreButtonStyle())
                     } else if model.addresses.isEmpty {
                         Text("Добавь адрес доставки в аккаунте магазина.")
-                        Link("Открыть Yerevan City", destination: URL(string: "https://yerevan-city.am/")!)
+                        Link("Открыть \(model.shop.name)", destination: model.shop.site)
                     } else {
                         AddressPicker().disabled(model.adjustingCart)
                         Button(loading ? "Обновляю корзину…" : "Обновить корзину", systemImage: "arrow.clockwise") {
@@ -72,6 +72,8 @@ struct StoreSignInView: View {
     @State private var phone = ""
     @State private var code = ""
     @State private var codeSent = false
+    @State private var email = ""
+    @State private var password = ""
     @State private var working = false
     @State private var message = ""
     var presentedAsSheet = false
@@ -79,13 +81,43 @@ struct StoreSignInView: View {
     var body: some View {
         Form {
             Section {
+                Picker("Магазин", selection: Binding(get: { model.shop }, set: { choose($0) })) {
+                    ForEach(Shop.allCases) { shop in Text(shop.name).tag(shop) }
+                }
+                .pickerStyle(.segmented)
+                .disabled(working || model.storeBusy || model.adjustingCart)
+            } footer: {
+                Text("Подбор товаров и корзина работают с выбранным магазином.")
+            }
+            .listRowBackground(RecipeStyle.surface)
+            Section {
                 if model.storeConnected {
-                    Label("Магазин подключён", systemImage: "checkmark.circle")
+                    Label(model.storeAccountHint.isEmpty ? "Магазин подключён" : "Магазин подключён · " + model.storeAccountHint,
+                          systemImage: "checkmark.circle")
                     Button("Выйти из магазина", role: .destructive) {
                         run { try await model.disconnectStore() }
                     }
                 } else if model.storeBusy && !working {
                     ProgressView("Проверяю сохранённый вход…")
+                } else if model.shop.usesPassword {
+                    if model.storeUsesAccount, !model.storeNotice.isEmpty {
+                        Button("Проверить сохранённый вход") {
+                            run { try await model.reconnectStore() }
+                        }
+                        .disabled(working)
+                    }
+                    TextField("Почта в Zovq", text: $email)
+                        .textContentType(.username).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("Пароль Zovq", text: $password)
+                        .textContentType(.password)
+                    Button("Войти") { run {
+                        try await model.confirmPassword(email: email.trimmed, password: password)
+                        password = ""
+                        if presentedAsSheet { dismiss() }
+                    } }
+                    .disabled(!email.contains("@") || password.isEmpty || working)
+                    Link("Нет аккаунта Zovq? Зарегистрируйся на сайте", destination: URL(string: "https://zovq.am/ru/account/login")!)
                 } else {
                     if codeSent {
                         TextField("Код из SMS", text: $code)
@@ -119,9 +151,7 @@ struct StoreSignInView: View {
                 let notice = message.isEmpty ? model.storeNotice : message
                 if !notice.isEmpty { Text(notice).foregroundStyle(.secondary) }
             } footer: {
-                Text(model.storeUsesAccount
-                     ? "При привязке вход в Yerevan City сохраняется в аккаунте SouPasta и доступен на других устройствах."
-                     : "Этот вход в Yerevan City используется на текущем iPhone.")
+                Text(footer)
             }
             .listRowBackground(RecipeStyle.surface)
             if model.account?.emailVerified == true && !codeSent {
@@ -138,13 +168,32 @@ struct StoreSignInView: View {
         .background(RecipeStyle.paper.ignoresSafeArea())
         .tint(RecipeStyle.accent)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .navigationTitle("Yerevan City")
+        .navigationTitle("Магазин")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if presentedAsSheet {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
             }
         }
+    }
+
+    private var footer: String {
+        switch (model.shop, model.storeUsesAccount) {
+        case (.yerevanCity, true):
+            "При привязке вход в Yerevan City сохраняется в аккаунте SouPasta и доступен на других устройствах."
+        case (.zovq, true):
+            "При привязке почта и пароль Zovq хранятся в аккаунте SouPasta в зашифрованном виде и доступны на других устройствах. Наличие Zovq показывает для адреса доставки по умолчанию."
+        case (let shop, false):
+            "Этот вход в \(shop.name) используется на текущем iPhone."
+        }
+    }
+
+    private func choose(_ shop: Shop) {
+        guard shop != model.shop else { return }
+        codeSent = false
+        code = ""
+        password = ""
+        run { await model.selectShop(shop) }
     }
 
     private func run(_ action: @escaping () async throws -> Void) {

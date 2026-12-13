@@ -17,7 +17,8 @@ struct RecipeCartPanel: View {
     }
 
     private struct CatalogContext: Equatable {
-        let address: Int?
+        let shop: Shop
+        let address: StoreID?
         let servings: Int
         let allergies: [String]
     }
@@ -29,7 +30,7 @@ struct RecipeCartPanel: View {
 
     private struct ProductKey: Hashable {
         let ingredient: Int
-        let product: Int
+        let product: StoreID
     }
 
     @Environment(AppModel.self) private var model
@@ -89,7 +90,7 @@ struct RecipeCartPanel: View {
     @AccessibilityFocusState private var focusedIngredient: Int?
 
     private var context: CatalogContext {
-        CatalogContext(address: model.storeConnected ? model.addressID : nil,
+        CatalogContext(shop: model.shop, address: model.storeConnected ? model.addressID : nil,
                        servings: servings, allergies: model.settings.kitchen.allergies)
     }
 
@@ -117,7 +118,7 @@ struct RecipeCartPanel: View {
         guard reportCost != nil else { return nil }
         let items = shoppingItems
         guard !items.isEmpty else { return .init(amount: 0, note: "Все продукты уже есть.") }
-        guard model.storeConnected else { return .init(note: "Подключи Yerevan City, чтобы проверить наличие и цены.") }
+        guard model.storeConnected else { return .init(note: "Подключи \(model.shop.name), чтобы проверить наличие и цены.") }
         guard context.address != nil else { return .init(note: "Выбери адрес доставки.") }
         guard catalogContext == context, lookups.count == items.count else {
             return .init(note: "Проверяем цены на все ингредиенты…")
@@ -171,7 +172,7 @@ struct RecipeCartPanel: View {
     var body: some View {
         let search = Search(context: context, retry: retry)
         VStack(alignment: .leading, spacing: 10) {
-            Text(weekShopping ? "Yerevan City · покупки на неделю" : "Yerevan City · товары к рецепту")
+            Text(model.shop.name + (weekShopping ? " · покупки на неделю" : " · товары к рецепту"))
                 .textCase(.uppercase)
                 .tracking(0.55)
                 .font(RecipeStyle.font(11, relativeTo: .caption, weight: .semibold))
@@ -195,7 +196,7 @@ struct RecipeCartPanel: View {
                 ProgressView("Подключаю магазин…")
                     .font(RecipeStyle.font(13, relativeTo: .footnote))
             } else {
-                Button("Войти в Yerevan City", action: signIn)
+                Button("Войти в \(model.shop.name)", action: signIn)
                     .buttonStyle(StoreButtonStyle(prominent: true))
             }
         }
@@ -229,7 +230,7 @@ struct RecipeCartPanel: View {
             if model.addresses.isEmpty {
                 Text("Добавь адрес доставки в аккаунте магазина.")
                     .font(RecipeStyle.font(13)).foregroundStyle(RecipeStyle.muted)
-                Link("Открыть Yerevan City", destination: URL(string: "https://yerevan-city.am/")!)
+                Link("Открыть \(model.shop.name)", destination: model.shop.site)
                     .buttonStyle(StoreButtonStyle())
             } else {
                 addressControls
@@ -254,6 +255,11 @@ struct RecipeCartPanel: View {
                 Text(message)
                     .font(RecipeStyle.font(13, relativeTo: .footnote))
                     .foregroundStyle(failedToAdd ? RecipeStyle.error : RecipeStyle.success)
+            }
+            if model.shop == .zovq {
+                Text("Zovq показывает наличие для адреса доставки по умолчанию. Развесные товары продаются целыми килограммами.")
+                    .font(RecipeStyle.font(12, relativeTo: .footnote))
+                    .foregroundStyle(RecipeStyle.muted)
             }
             Text("Наличие и итоговую стоимость магазин проверяет по адресу. При аллергии проверь состав и предупреждения на упаковке.")
                 .font(RecipeStyle.font(12, relativeTo: .footnote))
