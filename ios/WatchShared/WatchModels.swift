@@ -33,10 +33,13 @@ struct WatchShoppingItem: Codable, Hashable, Identifiable, Sendable {
     var id: String { source + "|" + name.lowercased() }
 }
 
-/// The phone's current state: the recipe on screen and the running kitchen timers.
+/// The phone's current state: the recipe on screen, the running kitchen timers and, while the
+/// phone is in cooking mode, the step on its screen.
 struct WatchState: Codable, Equatable, Sendable {
     var recipe: WatchRecipe?
     var timers: [WatchTimer] = []
+    /// The step shown in cooking mode on the phone; nil when the phone is not cooking.
+    var cookingStep: Int?
 }
 
 enum WatchKey {

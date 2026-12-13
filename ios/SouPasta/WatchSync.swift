@@ -33,6 +33,14 @@ final class WatchSync: NSObject {
         publish()
     }
 
+    /// Follows the phone's cooking mode on the watch: `step` is the step on screen, nil once
+    /// cooking mode closes.
+    func cook(step: Int?) {
+        guard state.cookingStep != step else { return }
+        state.cookingStep = step
+        publish(now: true)
+    }
+
     func update(timers items: [KitchenTimers.Item]) {
         state.timers = items.map { WatchTimer(id: $0.id, endsAt: $0.endsAt, seconds: $0.seconds, context: $0.context) }
         publish()
@@ -51,9 +59,13 @@ final class WatchSync: NSObject {
         return true
     }
 
-    private func publish() {
+    /// `now` also messages a watch app that is open right now, which is faster than the context.
+    private func publish(now: Bool = false) {
         guard let session, watchReady, let data = try? JSONEncoder().encode(state) else { return }
         try? session.updateApplicationContext([WatchKey.state: data])
+        if now, session.isReachable {
+            session.sendMessage([WatchKey.state: data], replyHandler: nil, errorHandler: nil)
+        }
     }
 
     fileprivate func apply(_ command: Command) {

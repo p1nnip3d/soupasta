@@ -7,7 +7,10 @@ struct Ingredient: Codable, Hashable {
     var key: String?
 
     func measure(scale: Double = 1) -> String {
-        "\((amount * scale).formatted(.number.precision(.fractionLength(0...1)))) \(unit)"
+        let value = amount * scale
+        // «по вкусу», «для подачи»: no number to show.
+        guard value > 0 else { return unit }
+        return "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit)"
     }
 }
 

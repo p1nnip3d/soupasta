@@ -95,6 +95,44 @@ final class KitchenTimers {
     }
 }
 
+/// The current cooking step as a Live Activity, so it is on the lock screen and turns up in the
+/// Apple Watch Smart Stack while cooking mode is open.
+@MainActor
+enum CookingActivity {
+    private static var activity: Activity<CookingAttributes>?
+
+    /// Cards left from a launch that ended mid-cooking go away.
+    static func endLeftovers() {
+        let leftovers = Activity<CookingAttributes>.activities.filter { $0.id != activity?.id }
+        Task {
+            for leftover in leftovers { await leftover.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
+    static func show(recipe: String, steps: [String], step: Int) {
+        guard steps.indices.contains(step) else { return }
+        // A Live Activity holds at most a few kilobytes, so a very long step is cut short.
+        var text = steps[step]
+        if text.count > 240 { text = String(text.prefix(239)) + "…" }
+        let state = CookingAttributes.ContentState(step: step, text: text)
+        // Below the kitchen timers, which matter more while they run.
+        let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 0.5)
+        if let activity, activity.activityState == .active {
+            Task { await activity.update(content) }
+            return
+        }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        activity = try? Activity.request(
+            attributes: CookingAttributes(title: recipe, stepCount: steps.count), content: content)
+    }
+
+    static func end() {
+        guard let current = activity else { return }
+        activity = nil
+        Task { await current.end(nil, dismissalPolicy: .immediate) }
+    }
+}
+
 /// Shows timer notifications as a banner with sound even while the app is open.
 final class TimerNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = TimerNotificationDelegate()
@@ -210,6 +248,12 @@ struct CookingModeView: View {
             + recipe.steps.map { Step(section: "Как приготовить", text: $0) }
     }
 
+    /// The step on screen, on the watch and on the lock screen too.
+    private func follow() {
+        WatchSync.shared.cook(step: index)
+        CookingActivity.show(recipe: recipe.title, steps: steps.map(\.text), step: index)
+    }
+
     var body: some View {
         let steps = steps
         VStack(spacing: 0) {
@@ -240,8 +284,17 @@ struct CookingModeView: View {
             navigation(count: steps.count)
         }
         .background(RecipeStyle.paper.ignoresSafeArea())
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            WatchSync.shared.show(recipe, servings: servings)
+            follow()
+        }
+        .onChange(of: index) { follow() }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            WatchSync.shared.cook(step: nil)
+            CookingActivity.end()
+        }
         .sheet(isPresented: $showIngredients) { ingredientSheet }
     }
 

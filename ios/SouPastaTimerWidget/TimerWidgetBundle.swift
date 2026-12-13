@@ -5,5 +5,6 @@ import WidgetKit
 struct SouPastaTimerWidgetBundle: WidgetBundle {
     var body: some Widget {
         KitchenTimerLiveActivity()
+        CookingLiveActivity()
     }
 }

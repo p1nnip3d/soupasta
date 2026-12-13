@@ -1087,7 +1087,6 @@
 .pantry-options[hidden] { display: none !important; }
 .recipe-entry-card .pantry-options { margin-top: 12px; }
 .recipe-entry-card .finder { display: block; overflow: visible; width: 100%; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.recipe-entry-suggestions { margin: 0; padding: 0 4px 12px; }
 .recipe-entry-card .finder-options { padding: 15px 4px 6px; border: 0; border-top: 1px solid #e4e5dc; border-radius: 0; background: transparent; }
 .recipe-entry-card .action-row { justify-content: flex-start; margin: 0; padding: 4px 4px 0 !important; }
 .recipe-entry-card .pantry-status, .recipe-entry-card .pantry-results { width: 100%; margin-inline: 0; }
@@ -1271,7 +1270,9 @@
 
 @media (max-width: 560px) {
   .humanized-ui .page { width: calc(100% - 32px); }
-  .humanized-ui .home-hero { min-height: clamp(360px, calc(100svh - 144px), 720px); }
+  .humanized-ui .home-hero { min-height: clamp(360px, calc(100svh - 156px - env(safe-area-inset-bottom)), 720px); }
+  /* The home screen fits one phone screen: no footer to scroll down to. */
+  .humanized-ui .page:has(#homeView:not([hidden]) .home-hero) > footer { display: none; }
   .humanized-ui .home-hero h1 { letter-spacing: -.04em; }
   .humanized-ui .results-top { align-items: start; }
   .humanized-ui .recipe-grid { gap: 13px; }
@@ -1697,15 +1698,6 @@
               <button class="store-action mood-action" id="ownRecipeButton" type="button" aria-haspopup="dialog"><span data-ui-icon="plus"></span>Свой рецепт</button>
             </div>
             <div class="pantry-options" id="pantryForm" inert aria-hidden="true">
-              <div class="finder">
-              <div class="suggestion-row recipe-entry-suggestions">
-                <span>Добавить:</span>
-                <button class="suggestion" type="button" data-ingredient="яйца">яйца</button>
-                <button class="suggestion" type="button" data-ingredient="помидоры">помидоры</button>
-                <button class="suggestion" type="button" data-ingredient="картофель">картофель</button>
-                <button class="suggestion" type="button" data-ingredient="курица">курица</button>
-              </div>
-              </div>
             <p class="pantry-status" id="pantryStatus" role="status"></p>
             <section class="pantry-results" id="pantryResults" aria-labelledby="pantryResultsTitle" hidden>
               <h2 id="pantryResultsTitle" tabindex="-1">Варианты из твоих продуктов</h2>
@@ -2545,8 +2537,9 @@
       if (saved.has(id)) saved.delete(id); else saved.add(id);
       localStorage.setItem('vkusno-saved', JSON.stringify([...saved]));
       updateSavedCount();
-      if (activeSection === 'saved') {
-        const card = button.closest('.recipe-card');
+      const card = button.closest('.recipe-card');
+      // On the saved list an unsaved card goes away; the recipe page just flips its heart.
+      if (activeSection === 'saved' && card) {
         const next = card.nextElementSibling?.querySelector('[data-favorite]')
           || card.previousElementSibling?.querySelector('[data-favorite]');
         card.remove();
@@ -2603,6 +2596,8 @@
     }
     function formatAmount(amount, unit, scale) {
       const value = amount * scale;
+      // «по вкусу», «для подачи»: no number to show.
+      if (!value) return unit || '';
       const rounded = Math.round(value * 10) / 10;
       return `${Number.isInteger(rounded) ? rounded : rounded.toString().replace('.', ',')} ${unit}`;
     }
@@ -2860,7 +2855,10 @@
       const tips = cookingTips(currentRecipe).filter(tip => !hasBrokenRecipeText(tip, safeTerms));
       recipeDetails.innerHTML = `
         <article class="recipe-sheet">
-        <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}"><div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div></div>
+        <div class="recipe-cover" style="--art:${escapeHtml(currentRecipe.art)}">
+          <button class="favorite glass-surface" data-favorite="${escapeHtml(currentRecipe.id)}" aria-pressed="${saved.has(currentRecipe.id)}" aria-label="Сохранить рецепт">${pixelIcon('heart')}</button>
+          <div data-dish-illustration>${renderDishIllustration(currentRecipe)}</div>
+        </div>
         <div class="recipe-body">
           <div class="card-category">${escapeHtml(currentRecipe.category)} · ${escapeHtml(currentRecipe.difficulty)}</div>
           <div class="recipe-origin" data-origin="${isGenerated ? 'ai' : 'local'}">${recipeOrigin}</div>
@@ -3421,7 +3419,8 @@
         html += store.cart ? renderStoreCart() : '';
       }
       if (!store.cart?.items?.length) html += '<a class="store-action cart-recipes-link" href="#recipes" data-section="recipes">Перейти к рецептам</a>';
-      if (store.message && (!store.cart || store.messageType === 'error')) html += '<p class="store-message ' + escapeHtml(store.messageType) + '" role="status">' + escapeHtml(store.message) + '</p>';
+      // Hints about the open recipe («найди товары…», «порции изменены») belong on the recipe, not here.
+      if (store.message && store.messageType === 'error') html += '<p class="store-message error" role="status">' + escapeHtml(store.message) + '</p>';
       cartPanel.innerHTML = html;
       showPhotoFallbacks(cartPanel);
     }
@@ -3783,7 +3782,6 @@
       if (event.key === 'Backspace' && !ingredientInput.value && ingredientKeys.length) removeIngredient(ingredientKeys.length - 1);
     });
     ingredientBox.addEventListener('click', event => { const button = event.target.closest('[data-remove]'); if (button) removeIngredient(Number(button.dataset.remove)); });
-    document.querySelectorAll('.suggestion').forEach(button => button.addEventListener('click', () => addIngredient(button.dataset.ingredient)));
     const promptExamples = {
       dish: ['паста с лососем', 'грибной суп', 'банановые оладьи', 'карри с нутом'],
       pantry: ['яйца, помидоры, сыр', 'нут, морковь, рис', 'банан, овсянка, молоко'],
@@ -4153,6 +4151,8 @@
       if (event.target.closest('[data-cook-start]')) return startCookingMode();
       if (event.target.closest('[data-recipe-share]')) return void shareRecipe();
       if (event.target.closest('[data-shared-save]')) return saveSharedRecipe();
+      const favorite = event.target.closest('[data-favorite]');
+      if (favorite) return toggleFavorite(favorite);
       const stepTimer = event.target.closest('[data-timer-seconds]');
       if (stepTimer) {
         kitchenTimers ||= createKitchenTimers();
