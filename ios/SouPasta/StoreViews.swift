@@ -13,6 +13,7 @@ struct CartView: View {
             VStack(alignment: .leading, spacing: 14) {
                 RecipeHeading(title: "Корзина")
                 VStack(alignment: .leading, spacing: 12) {
+                    ShopPicker()
                     if !model.storeConnected {
                         Text("Войди в \(model.shop.name) \(model.shop.usesPassword ? "по почте и паролю" : "по SMS"), чтобы увидеть свою корзину.")
                         Button("Войти в \(model.shop.name)", action: signIn)
@@ -52,6 +53,19 @@ struct CartView: View {
         defer { loading = false }
         do { try await model.refreshCart() }
         catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+}
+
+/// Yerevan City or Zovq, wherever products are picked: the recipe, the cart and the store screen.
+struct ShopPicker: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Picker("Магазин", selection: Binding(get: { model.shop }, set: { shop in Task { await model.selectShop(shop) } })) {
+            ForEach(Shop.allCases) { shop in Text(shop.name).tag(shop) }
+        }
+        .pickerStyle(.segmented)
+        .disabled(model.storeBusy || model.adjustingCart)
     }
 }
 

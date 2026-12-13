@@ -186,6 +186,8 @@ struct RecipeCartPanel: View {
                  : "Выбери товар и количество. Товар сразу появится в корзине.")
                 .font(RecipeStyle.font(14))
                 .foregroundStyle(RecipeStyle.muted)
+            ShopPicker()
+                .disabled(saving)
             Text(model.storeConnected ? "Магазин подключён" : "Магазин ещё не подключён")
                 .font(RecipeStyle.font(13, relativeTo: .footnote))
                 .foregroundStyle(model.storeConnected ? RecipeStyle.success : RecipeStyle.muted)

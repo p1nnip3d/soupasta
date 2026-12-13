@@ -3108,11 +3108,15 @@
         : 'Номер нужен для запроса SMS-кода в Yerevan City.';
       return '<form class="store-auth" id="storePhoneForm"><p class="store-auth-title">Войди в свой аккаунт магазина</p><p class="store-auth-note">' + note + '</p><div class="store-form"><input name="phone" aria-label="Номер телефона Yerevan City" type="tel" inputmode="tel" autocomplete="tel" placeholder="+374XXXXXXXX" value="' + escapeHtml(store.phone) + '" required><button class="store-action primary-small" type="submit">Запросить код</button></div></form>';
     }
+    // The store switch appears in the account, the recipe's shopping panel and the cart.
+    function shopChoicesMarkup() {
+      const locked = store.linkBusy || store.adding || store.updatingCart;
+      return '<div class="account-choices store-choices" role="group" aria-label="Магазин">' + Object.entries(shops).map(([id, shop]) =>
+        '<button type="button" class="store-action" data-store-shop="' + id + '" aria-pressed="' + (id === shopId) + '"' + (locked && id !== shopId ? ' disabled' : '') + '>' + escapeHtml(shop.name) + '</button>').join('') + '</div>';
+    }
     function renderAccountStore() {
       const panel = document.getElementById('accountStorePanel');
-      const locked = store.linkBusy || store.adding || store.updatingCart;
-      let html = '<div class="account-choices store-choices" role="group" aria-label="Магазин">' + Object.entries(shops).map(([id, shop]) =>
-        '<button type="button" class="store-action" data-store-shop="' + id + '" aria-pressed="' + (id === shopId) + '"' + (locked && id !== shopId ? ' disabled' : '') + '>' + escapeHtml(shop.name) + '</button>').join('') + '</div>';
+      let html = shopChoicesMarkup();
       const method = passwordShop() ? 'по почте и паролю' : 'по SMS';
       html += shopOwner
         ? '<p class="account-flow-note">Подключи ' + escapeHtml(shopName()) + ' ' + method + ', и твоя корзина будет доступна там, где ты вошёл в SouPasta.</p>'
@@ -3229,7 +3233,7 @@
       let html = '<div><span class="shopping-eyebrow">' + escapeHtml(shopName()) + '</span><h3 tabindex="-1">'
         + (weekPurchase ? escapeHtml(weekPurchase.title) : 'Собери корзину') + '</h3><p class="shopping-copy">';
       html += missing.length ? 'Выбери товар и количество. Товар сразу появится в корзине.' : 'Все ингредиенты рецепта уже есть в твоём списке продуктов.';
-      html += '</p></div><div class="store-connection"><span class="store-status" data-connected="' + (store.connected ? 'true' : 'false') + '">' + status + '</span>';
+      html += '</p></div>' + shopChoicesMarkup() + '<div class="store-connection"><span class="store-status" data-connected="' + (store.connected ? 'true' : 'false') + '">' + status + '</span>';
       if (!store.connected) {
         html += '<button class="store-action primary-small" type="button" data-store-manage>Войти в ' + escapeHtml(shopName()) + '</button>';
       }
@@ -3459,7 +3463,7 @@
       const count = document.getElementById('cartCount');
       count.textContent = items.length;
       count.hidden = !items.length;
-      let html = '';
+      let html = shopChoicesMarkup();
       if (!store.connected) {
         html += '<p class="store-message">Войди в ' + escapeHtml(shopName()) + (passwordShop() ? '' : ' по SMS') + ', чтобы увидеть свою корзину.</p><button class="store-action primary-small" type="button" data-store-manage>Войти в ' + escapeHtml(shopName()) + '</button>';
       } else if (!store.addressId) {
@@ -4260,6 +4264,8 @@
     });
     weeklyCity.addEventListener('click', handleStoreControls);
     function handleStoreControls(event) {
+      const shopChoice = event.target.closest('[data-store-shop]');
+      if (shopChoice) return selectShop(shopChoice.dataset.storeShop);
       if (event.target.closest('[data-week-close]') && !store.adding) closeWeekPurchase();
       if (event.target.closest('[data-store-connect]')) connectStore();
       if (event.target.closest('[data-store-manage]')) showAccount('store');
@@ -4285,6 +4291,8 @@
       if (product) void addStoreProduct(product, Number(input?.value) || product.purchaseQuantity,key);
     }
     cartView.addEventListener('click', event => {
+      const shopChoice = event.target.closest('[data-store-shop]');
+      if (shopChoice) return selectShop(shopChoice.dataset.storeShop);
       if (event.target.closest('[data-store-manage]')) showAccount('store');
       if (event.target.closest('[data-cart-refresh]')) void refreshCart();
       const openRecipeButton = event.target.closest('[data-cart-open-recipe]');
