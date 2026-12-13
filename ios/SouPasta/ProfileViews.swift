@@ -32,6 +32,11 @@ struct ProfileView: View {
                     }
                     .padding(14)
                     .modifier(RecipeOutline(surface: RecipeStyle.panel))
+                    #if DEBUG
+                    Text("Отладочная сборка · сервер " + SouPastaAPI.server.absoluteString)
+                        .font(RecipeStyle.font(12, relativeTo: .footnote))
+                        .foregroundStyle(RecipeStyle.muted)
+                    #endif
                     NavigationLink {
                         KitchenView()
                     } label: {

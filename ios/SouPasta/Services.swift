@@ -97,7 +97,15 @@ private enum HTTP {
 }
 
 actor SouPastaAPI {
-    private static let base = URL(string: "https://soupasta.onrender.com/api/mobile/")!
+    /// Debug builds use the server on the developer's Mac, Release builds the public site
+    /// (the SOUPASTA_SERVER build setting, written into Info.plist).
+    static let server: URL = {
+        let configured = (Bundle.main.object(forInfoDictionaryKey: "SoupastaServer") as? String)?.trimmed ?? ""
+        let root = configured.hasSuffix("/") ? configured : configured + "/"
+        if let url = URL(string: root), url.scheme == "https" || url.scheme == "http", url.host() != nil { return url }
+        return URL(string: "https://soupasta.onrender.com/")!
+    }()
+    private static let base = URL(string: "api/mobile/", relativeTo: server)!.absoluteURL
 
     /// The free server sleeps when idle. A tiny request at launch starts waking it while the app
     /// is still restoring the account, so the store and recipe requests that follow wait less.

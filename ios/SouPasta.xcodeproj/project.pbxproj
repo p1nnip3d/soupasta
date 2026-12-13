@@ -64,6 +64,8 @@
 		A00000000000000000000026 /* food-nutrition.mjs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "food-nutrition.mjs"; path = "../food-nutrition.mjs"; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000027 /* weekly-menu.mjs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "weekly-menu.mjs"; path = "../weekly-menu.mjs"; sourceTree = SOURCE_ROOT; };
 		B00000000000000000000001 /* SouPastaTimerWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SouPastaTimerWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000000001 /* SouPasta-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "SouPasta-Info.plist"; sourceTree = "<group>"; };
+		D00000000000000000000002 /* Development.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Development.xcconfig; path = Config/Development.xcconfig; sourceTree = "<group>"; };
 		B00000000000000000000004 /* SouPastaTimerWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "SouPastaTimerWidget-Info.plist"; sourceTree = "<group>"; };
 		C00000000000000000000001 /* SouPastaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SouPastaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -110,6 +112,8 @@
 				C00000000000000000000003 /* WatchShared */,
 				C00000000000000000000002 /* SouPastaWatch */,
 				B00000000000000000000004 /* SouPastaTimerWidget-Info.plist */,
+				D00000000000000000000001 /* SouPasta-Info.plist */,
+				D00000000000000000000002 /* Development.xcconfig */,
 				A00000000000000000000022 /* catalog-matching.mjs */,
 				A00000000000000000000023 /* kitchen-preferences.mjs */,
 				A00000000000000000000026 /* food-nutrition.mjs */,
@@ -318,7 +322,10 @@
 		};
 		A0000000000000000000000D /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D00000000000000000000002 /* Development.xcconfig */;
 			buildSettings = {
+				INFOPLIST_FILE = "SouPasta-Info.plist";
+				SOUPASTA_SERVER = "http://$(SOUPASTA_DEV_HOST):$(SOUPASTA_DEV_PORT)/";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -343,6 +350,8 @@
 		A0000000000000000000000E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				INFOPLIST_FILE = "SouPasta-Info.plist";
+				SOUPASTA_SERVER = "https://soupasta.onrender.com/";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
