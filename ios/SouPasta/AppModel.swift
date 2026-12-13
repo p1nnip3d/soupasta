@@ -431,6 +431,13 @@ final class AppModel {
         await restoreStore()
     }
 
+    /// The app moved between the public and the local server: the store login belongs to the old one.
+    func serverChanged() async {
+        clearStoreState()
+        storeNotice = ""
+        await restoreStore()
+    }
+
     func useDeviceStore(_ deviceOnly: Bool) async {
         guard account?.emailVerified == true, storeDeviceOnly != deviceOnly, !storeBusy else { return }
         storeDeviceOnly = deviceOnly

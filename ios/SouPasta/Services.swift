@@ -97,15 +97,30 @@ private enum HTTP {
 }
 
 actor SouPastaAPI {
-    /// Debug builds use the server on the developer's Mac, Release builds the public site
-    /// (the SOUPASTA_SERVER build setting, written into Info.plist).
-    static let server: URL = {
-        let configured = (Bundle.main.object(forInfoDictionaryKey: "SoupastaServer") as? String)?.trimmed ?? ""
-        let root = configured.hasSuffix("/") ? configured : configured + "/"
-        if let url = URL(string: root), url.scheme == "https" || url.scheme == "http", url.host() != nil { return url }
-        return URL(string: "https://soupasta.onrender.com/")!
+    static let publicServer = URL(string: "https://soupasta.onrender.com/")!
+    static let devServerKey = "dev-server-enabled"
+
+    /// The `npm start` server on the developer's Mac (SOUPASTA_DEV_SERVER in ios/Config).
+    /// Only Debug builds can switch to it; the app otherwise always uses the public site.
+    static let devServer: URL? = {
+        #if DEBUG
+        let address = (Bundle.main.object(forInfoDictionaryKey: "SoupastaDevServer") as? String)?.trimmed ?? ""
+        guard let url = URL(string: "http://" + address + "/"), let host = url.host(), !host.isEmpty else { return nil }
+        return url
+        #else
+        return nil
+        #endif
     }()
-    private static let base = URL(string: "api/mobile/", relativeTo: server)!.absoluteURL
+
+    static var server: URL {
+        guard let devServer, UserDefaults.standard.bool(forKey: devServerKey) else { return publicServer }
+        return devServer
+    }
+
+    private static var base: URL { URL(string: "api/mobile/", relativeTo: server)!.absoluteURL }
+
+    /// Sessions of the local server are kept apart, so switching back keeps the public store login.
+    private static func tokenKey(_ key: String) -> String { server == publicServer ? key : "dev-" + key }
 
     /// The free server sleeps when idle. A tiny request at launch starts waking it while the app
     /// is still restoring the account, so the store and recipe requests that follow wait less.
@@ -335,7 +350,7 @@ actor SouPastaAPI {
         if access.bearer != nil {
             let _: Empty = try await post("store/link/remove", access: access)
         }
-        let key = access.sessionKey
+        let key = Self.tokenKey(access.sessionKey)
         let previous = tokens.removeValue(forKey: key) ?? Keychain.string(key)
         openingSessions.removeValue(forKey: key)?.cancel()
         Keychain.set(nil, for: key)
@@ -378,7 +393,7 @@ actor SouPastaAPI {
     }
 
     private func response(_ path: String, data: Data, access: ShopAccess? = nil) async throws -> Data {
-        let key = access?.sessionKey ?? recipeSessionKey
+        let key = Self.tokenKey(access?.sessionKey ?? recipeSessionKey)
         let usedToken = try await getToken(key)
         do {
             return try await perform(path, data: data, token: usedToken, bearer: access?.bearer)
