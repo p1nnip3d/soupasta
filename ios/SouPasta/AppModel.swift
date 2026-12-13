@@ -477,9 +477,9 @@ final class AppModel {
         try await reconnectStore()
     }
 
-    func confirmPassword(email: String, password: String) async throws {
+    func confirmPassword(email: String, password: String, remember: Bool) async throws {
         let access = try await shopAccess()
-        try await api.confirmPassword(email: email, password: password, access: access)
+        try await api.confirmPassword(email: email, password: password, remember: remember, access: access)
         guard isCurrent(access) else { throw CancellationError() }
         defaults.set(true, forKey: storePreferenceKey)
         try await reconnectStore()
@@ -496,7 +496,7 @@ final class AppModel {
                 let link = try await api.linkStatus(access: access)
                 guard isCurrent(access) else { throw CancellationError() }
                 storeAccountHint = link.accountHint ?? ""
-                if !link.linked { return }
+                if !link.linked && link.connected != true { return }
                 if link.expired {
                     throw ServiceError(message: "Yerevan City завершил сохранённую сессию. Подтверди номер по SMS.", status: 401)
                 }
