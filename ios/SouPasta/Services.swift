@@ -146,7 +146,8 @@ actor SouPastaAPI {
     private var tokens: [String: String] = [:]
     private var openingSessions: [String: Task<String, Error>] = [:]
 
-    struct LinkStatus: Decodable { let linked: Bool; let expired: Bool; let accountHint: String? }
+    /// `connected`: Zovq is signed in for the account without a saved login («Запомнить вход» off).
+    struct LinkStatus: Decodable { let linked: Bool; let expired: Bool; let accountHint: String?; let connected: Bool? }
     struct ShopStatus: Decodable { let addresses: [StoreAddress] }
     struct Options: Decodable, Sendable { let products: [ProductOption]; let hint: String? }
     private struct MobileSession: Decodable { let token: String }
@@ -249,8 +250,8 @@ actor SouPastaAPI {
     }
 
     /// Zovq has no SMS login: the server signs in with the site's email and password.
-    func confirmPassword(email: String, password: String, access: ShopAccess) async throws {
-        let _: Empty = try await post("login/confirm", ["email": email, "password": password], access: access)
+    func confirmPassword(email: String, password: String, remember: Bool, access: ShopAccess) async throws {
+        let _: Empty = try await post("login/confirm", ["email": email, "password": password, "remember": remember], access: access)
     }
 
     func options(_ item: Ingredient, title: String, scale: Double, allergies: [String], address: StoreID?, access: ShopAccess) async throws -> Options {

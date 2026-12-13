@@ -3026,7 +3026,7 @@
         store.phoneSuffix = result.phoneSuffix || '';
         store.accountHint = result.accountHint || (store.phoneSuffix ? '•••• ' + store.phoneSuffix : '');
         store.linkMessage = '';
-        if (store.linked && !store.linkExpired) void connectStore();
+        if ((store.linked && !store.linkExpired) || result.connected) void connectStore();
       } catch (error) {
         if (version !== shopVersion) return;
         store.linkMessage = error.message;
@@ -3098,13 +3098,12 @@
     }
     function storeLoginMarkup() {
       if (passwordShop()) {
-        const note = shopOwner
-          ? 'SouPasta зашифрует почту и пароль ' + shopName() + ' на сервере, чтобы снова входить в магазин, когда его сессия завершится. На другом устройстве появится твоя корзина ' + shopName() + '.'
-          : 'Пароль не сохраняется: SouPasta держит только открытую сессию магазина, пока ты пользуешься приложением.';
-        return '<form class="store-auth" id="storePasswordForm"><p class="store-auth-title">Войди в свой аккаунт ' + escapeHtml(shopName()) + '</p><p class="store-auth-note">' + escapeHtml(note) + '</p>'
+        const note = shopOwner ? '' : '<p class="store-auth-note">Пароль не сохраняется: SouPasta держит только открытую сессию магазина, пока ты пользуешься приложением.</p>';
+        return '<form class="store-auth" id="storePasswordForm"><p class="store-auth-title">Войди в свой аккаунт ' + escapeHtml(shopName()) + '</p>' + note
           + '<div class="store-form"><input name="email" type="email" aria-label="Почта ' + escapeHtml(shopName()) + '" autocomplete="username" placeholder="Почта" value="' + escapeHtml(store.email) + '" required>'
           + '<input name="password" type="password" aria-label="Пароль ' + escapeHtml(shopName()) + '" autocomplete="current-password" placeholder="Пароль" maxlength="200" required>'
-          + '<button class="store-action primary-small" type="submit">' + (shopOwner ? 'Войти и привязать' : 'Войти') + '</button></div>'
+          + '<button class="store-action primary-small" type="submit">Войти</button></div>'
+          + (shopOwner ? '<label class="store-remember"><input type="checkbox" name="remember"><span>Запомнить вход</span></label>' : '')
           + '<p class="store-auth-note">Нет аккаунта? Зарегистрируйся на <a href="https://zovq.am/ru/account/login" target="_blank" rel="noopener noreferrer">zovq.am</a> и добавь адрес доставки.</p></form>';
       }
       if (store.loginStep === 'code') {
@@ -3133,7 +3132,7 @@
         html += '<p class="profile-store-status" data-active="' + (!store.linkExpired) + '">' + (store.linkExpired ? 'Нужно снова войти в магазин' : 'Магазин подключён') + number + '</p>';
       }
       if (!store.linkBusy && (!store.linked || store.linkExpired) && !store.connected) html += storeLoginMarkup();
-      if (!store.linkBusy && shopOwner && (store.linked || store.linkError)) {
+      if (!store.linkBusy && shopOwner && (store.linked || store.connected || store.linkError)) {
         html += '<div class="account-buttons"><button class="store-action" type="button" data-store-link-remove>Отключить магазин</button>';
         if (store.linkError) html += '<button class="store-action" type="button" data-store-link-retry>Обновить состояние</button>';
         html += '</div>';
@@ -4363,15 +4362,16 @@
           store.linkMessage = store.message = 'SMS-код запрошен. Введи его в поле ниже.';
           store.messageType = 'success';
         } else {
-          const result = await storePost('/api/login/confirm', passwordLogin ? {email, password:String(data.get('password') || '')} : {phone, code});
+          const result = await storePost('/api/login/confirm', passwordLogin
+            ? {email, password:String(data.get('password') || ''), remember:data.get('remember') === 'on'} : {phone, code});
           store.loginStep = 'phone';
           store.phone = '';
           if (result.linked) {
             Object.assign(store, {linked:true, linkExpired:false, phoneSuffix:passwordLogin ? '' : phone.slice(-4),
               accountHint:passwordLogin ? maskedEmail(email) : '•••• ' + phone.slice(-4), linkMessage:'Вход сохранён в аккаунте SouPasta.'});
           } else {
-            store.linkMessage = '';
-            try { localStorage.setItem(guestStoreKey(), 'true'); } catch {}
+            Object.assign(store, {linked:false, linkExpired:false, accountHint:passwordLogin ? maskedEmail(email) : '', linkMessage:''});
+            if (!shopOwner) try { localStorage.setItem(guestStoreKey(), 'true'); } catch {}
           }
           store.messageType = 'success';
           await connectStore();

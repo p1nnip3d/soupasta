@@ -1541,12 +1541,16 @@ async function zovqCall(action) {
   }
 }
 
-// Returns a signed-in Zovq client: guests keep the one they signed in with on this browser, linked
-// accounts sign in again with the stored credentials whenever the store session has ended.
+// Returns a signed-in Zovq client: guests, and accounts that did not ask to remember the login, keep
+// the one they signed in with; remembered accounts sign in again with the stored credentials.
 async function zovqClient(session, owner, record) {
   if (owner) {
     const link = storeLinks.session(owner, record, 'zovq');
-    if (!link) throw new HttpError(401, 'Привяжи Zovq в своём аккаунте.');
+    if (!link) {
+      if (session.zovq && await zovqCall(() => session.zovq.signedIn())) return session.zovq;
+      session.zovq = null;
+      throw new HttpError(401, 'Войди в Zovq.');
+    }
     if (session.zovq && session.zovqEmail === link.email && await zovqCall(() => session.zovq.signedIn())) return session.zovq;
     const client = new ZovqShop();
     await zovqCall(() => client.login(link.email, link.password)).catch(error => {
@@ -1574,13 +1578,16 @@ async function handleZovqRequest(req, res, session, body, browserSessionId, owne
   }
   if (req.url === '/api/store/link/status') {
     const link = storeLinks.session(owner, record, 'zovq');
-    sendJson(res, 200, {linked:Boolean(link), expired:false, phoneSuffix:'', accountHint:maskedEmail(link?.email)});
+    // connected: signed in for this account without saving the login («Запомнить вход» off).
+    sendJson(res, 200, {linked:Boolean(link), connected:Boolean(link || session.zovq), expired:false, phoneSuffix:'',
+      accountHint:maskedEmail(link?.email || (session.zovq ? session.zovqEmail : ''))});
     return;
   }
   if (req.url === '/api/login/request') throw new HttpError(400, 'В Zovq входят по почте и паролю.');
   if (req.url === '/api/login/confirm') {
     const email = String(body.email || '').trim().toLowerCase();
     const password = typeof body.password === 'string' ? body.password : '';
+    const remember = body.remember === true;
     if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/u.test(email) || email.length > 254 || !password || password.length > 200) {
       throw new HttpError(400, 'Проверь почту и пароль Zovq.');
     }
@@ -1591,9 +1598,15 @@ async function handleZovqRequest(req, res, session, body, browserSessionId, owne
       if (error.status === 401) throw new HttpError(401, 'Zovq не принял почту или пароль.');
       throw error;
     });
-    if (owner) await storeLinks.save(owner, await storeLinks.load(owner, 'zovq'), {email, password}, 'zovq');
+    // The email and password are stored only when the account owner ticks «Запомнить вход»;
+    // otherwise an earlier saved login is removed and only the open store session is kept.
+    if (owner) {
+      const saved = await storeLinks.load(owner, 'zovq');
+      if (remember) await storeLinks.save(owner, saved, {email, password}, 'zovq');
+      else if (saved) await storeLinks.unlink(owner, saved, 'zovq');
+    }
     Object.assign(session, {zovq:client, zovqEmail:email});
-    sendJson(res, 200, {connected:true, linked:Boolean(owner)});
+    sendJson(res, 200, {connected:true, linked:Boolean(owner && remember)});
     return;
   }
 

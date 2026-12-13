@@ -88,6 +88,7 @@ struct StoreSignInView: View {
     @State private var codeSent = false
     @State private var email = ""
     @State private var password = ""
+    @State private var rememberLogin = false
     @State private var working = false
     @State private var message = ""
     var presentedAsSheet = false
@@ -125,8 +126,12 @@ struct StoreSignInView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Пароль Zovq", text: $password)
                         .textContentType(.password)
+                    if model.storeUsesAccount {
+                        Toggle("Запомнить вход", isOn: $rememberLogin)
+                    }
                     Button("Войти") { run {
-                        try await model.confirmPassword(email: email.trimmed, password: password)
+                        try await model.confirmPassword(email: email.trimmed, password: password,
+                                                        remember: model.storeUsesAccount && rememberLogin)
                         password = ""
                         if presentedAsSheet { dismiss() }
                     } }
@@ -196,7 +201,7 @@ struct StoreSignInView: View {
         case (.yerevanCity, true):
             "При привязке вход в Yerevan City сохраняется в аккаунте SouPasta и доступен на других устройствах."
         case (.zovq, true):
-            "При привязке почта и пароль Zovq хранятся в аккаунте SouPasta в зашифрованном виде и доступны на других устройствах. Наличие Zovq показывает для адреса доставки по умолчанию."
+            "С «Запомнить вход» вход в Zovq сохранится в аккаунте SouPasta и будет на других устройствах. Наличие Zovq показывает для адреса доставки по умолчанию."
         case (let shop, false):
             "Этот вход в \(shop.name) используется на текущем iPhone."
         }

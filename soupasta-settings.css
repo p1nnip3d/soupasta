@@ -879,6 +879,10 @@ body.is-cooking .timer-dock { bottom: calc(env(safe-area-inset-bottom) + 100px);
 @keyframes timer-pulse { from { transform: scale(1); } to { transform: scale(1.02); } }
 @media (prefers-reduced-motion: reduce) { .timer-chip.is-done { animation: none; } .cook-mode-bar span { transition: none; } }
 
+/* «Запомнить вход» under the Zovq login form */
+.store-remember { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; font-size: 14px; cursor: pointer; }
+.store-remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent, #c8742a); }
+
 /* Sharing a recipe */
 /* Share sits next to the heart on the cover, as in the iPhone app's toolbar */
 .recipe-cover-actions { position: absolute; z-index: 2; top: 10px; right: 10px; display: flex; gap: 8px; }
