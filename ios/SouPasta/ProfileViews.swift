@@ -33,9 +33,7 @@ struct ProfileView: View {
                     .padding(14)
                     .modifier(RecipeOutline(surface: RecipeStyle.panel))
                     #if DEBUG
-                    Text("Отладочная сборка · сервер " + SouPastaAPI.server.absoluteString)
-                        .font(RecipeStyle.font(12, relativeTo: .footnote))
-                        .foregroundStyle(RecipeStyle.muted)
+                    DevServerToggle()
                     #endif
                     NavigationLink {
                         KitchenView()
@@ -290,3 +288,28 @@ struct KitchenView: View {
         message = "Запомнил. Учту в следующих рецептах."
     }
 }
+
+#if DEBUG
+/// Debug builds only: point the app at `npm start` on the Mac to try server changes before publishing.
+private struct DevServerToggle: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(SouPastaAPI.devServerKey) private var enabled = false
+
+    var body: some View {
+        if let devServer = SouPastaAPI.devServer {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Локальный сервер (Mac)", isOn: $enabled)
+                    .tint(RecipeStyle.accent)
+                    .onChange(of: enabled) { Task { await model.serverChanged() } }
+                Text(enabled
+                     ? "Приложение работает с " + devServer.absoluteString + ". Mac и iPhone должны быть в одной сети, на Mac запущен npm start."
+                     : "Приложение работает с публичным сайтом.")
+                    .font(RecipeStyle.font(12, relativeTo: .footnote))
+                    .foregroundStyle(RecipeStyle.muted)
+            }
+            .padding(14)
+            .modifier(RecipeOutline())
+        }
+    }
+}
+#endif

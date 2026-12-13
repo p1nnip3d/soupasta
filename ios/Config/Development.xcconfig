@@ -1,9 +1,10 @@
-// Debug builds of the iPhone app talk to the SouPasta server on your Mac.
+// Debug builds can switch to the SouPasta server on your Mac (Profile → «Локальный сервер (Mac)»).
 // The simulator reaches it at localhost. For a real iPhone, create Local.xcconfig
 // next to this file (it is not committed) with your Mac's name, for example:
-// SOUPASTA_DEV_HOST = Ivans-MacBook-Pro.local
+// SOUPASTA_DEV_HOST = Artems-MacBook-Air.local
 // The name comes from: scutil --get LocalHostName (add .local).
 SOUPASTA_DEV_HOST = localhost
 SOUPASTA_DEV_PORT = 4173
+SOUPASTA_DEV_SERVER = $(SOUPASTA_DEV_HOST):$(SOUPASTA_DEV_PORT)
 
 #include? "Local.xcconfig"
